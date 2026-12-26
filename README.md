@@ -32,6 +32,10 @@ Lignes : Paris – Cherbourg, Nantes – Paris, Paris – Lyon et Lyon – Greno
    Les arbres et les bâtiments ne sont pas pris en compte : seuls les essais en train les révèlent.
 3. Lancer `node outils/version.mjs`, puis les tests.
 
+Les observations du bouton « Je vois quelque chose » arrivent dans le fichier de fin de trajet. L'endroit est celui du train
+au moment du toucher, pas celui de l'élément : `m` et le côté (`G` ou `D`) suivent le sens où la ligne est décrite, comme dans
+`ligne.json`. Retrouver l'élément sur une carte, de ce côté de la voie, donne ses coordonnées pour `contenu.json`.
+
 Pour une nouvelle ligne : créer son `contenu.json`, l'ajouter à `lignes/index.json` et à la liste de `sw.js`.
 
 ## Données

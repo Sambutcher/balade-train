@@ -130,6 +130,19 @@ export function programme(ligne, sens, cote, themes = null) {
     .sort((a, b) => a.p - b.p);
 }
 
+/**
+ * Endroit d'une observation du voyageur, à partir de l'estimation au moment du toucher.
+ * `m` et `cote` suivent le sens où la ligne est décrite, comme dans ligne.json ; `m` est null sans GPS.
+ */
+export function reperer(ligne, sens, cote, { etat, p, v }) {
+  const aller = sens === "aller";
+  const lieu = { cote: aller ? cote : { G: "D", D: "G" }[cote], m: null };
+  if (etat !== "ok") return lieu;
+  const m = aller ? p : ligne.longueur - p;
+  const { lat, lon } = situer(ligne.trace, m);
+  return { ...lieu, m: Math.round(m), lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)), kmh: Math.round(Math.abs(v) * 3.6) };
+}
+
 function entree(ligne, sens, p) {
   for (const [a, b] of ligne.tunnels) {
     const [debut, fin] = sens === "aller" ? [a, b] : [ligne.longueur - b, ligne.longueur - a];

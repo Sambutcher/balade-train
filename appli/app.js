@@ -1,10 +1,11 @@
-import { creerAnnonceur, creerSuivi, nomGare, programme } from "./guide.js";
+import { creerAnnonceur, creerSuivi, nomGare, programme, reperer } from "./guide.js";
 import { simuler, suivreGps } from "./position.js";
 import * as voix from "./voix.js";
 
 const $ = (id) => document.getElementById(id);
 const CLE_CHOIX = "balade-choix";
 const CLE_TRAJET = "balade-trajet";
+const CLE_ENVOIS = "balade-envois"; // remarques des trajets finis, tant qu'elles ne sont pas transmises
 const THEMES = {
   gare: "Gares",
   patrimoine: "Patrimoine",
@@ -122,6 +123,9 @@ function accueil() {
   const connue = sauve && lignes.find((l) => l.id === sauve.ligne);
   $("reprendre").hidden = !connue;
   if (connue) $("reprendre").textContent = `Reprendre ${extremites(connue, sauve.sens).join(" → ")}`;
+  envois = lire(CLE_ENVOIS) ?? [];
+  $("envoyer-accueil").hidden = !envois.length;
+  $("envoi-accueil").textContent = "";
   montrer("accueil");
 }
 
@@ -135,6 +139,8 @@ function demarrer({ reprise = null, simulation = null } = {}) {
   } catch {}
   voix.dire(reprise ? "Le trajet reprend." : "Bon voyage !");
   trajet = { ligne: ligne.id, sens, cote, simule: Boolean(simulation), debut: reprise?.debut ?? Date.now(), journal: reprise?.journal ?? [] };
+  trajet.observations = (reprise?.observations ?? []).filter((o) => o.texte);
+  fermerObservation();
   preparer();
   const recevoir = (pos) => trajet?.suivi.recevoir(pos);
   if (simulation) {
@@ -177,13 +183,14 @@ function preparer({ garderSuivi = false } = {}) {
 
 function sauver() {
   if (trajet.simule) return;
-  const { ligne: id, sens, cote, debut, journal } = trajet;
-  ecrire(CLE_TRAJET, { ligne: id, sens, cote, debut, journal });
+  const { ligne: id, sens, cote, debut, journal, observations } = trajet;
+  ecrire(CLE_TRAJET, { ligne: id, sens, cote, debut, journal, observations });
 }
 
 function avancer() {
   const ou = trajet.suivi.estimer(trajet.source.maintenant());
-  if (!voix.parle()) {
+  // Pendant une observation, le guide se tait : le micro du clavier entendrait la voix.
+  if (!trajet.observation && !voix.parle()) {
     const annonce = trajet.annonceur.suivant(ou);
     if (annonce) (annonce.repere ? signalerPassage : annoncer)(annonce);
   }
@@ -212,6 +219,47 @@ function annoncer({ element: e, texte }) {
   $("avis").hidden = false;
   for (const b of $("avis").children) b.setAttribute("aria-pressed", "false");
   $("repeter").disabled = false;
+}
+
+// --- Observations du voyageur ---
+
+/** L'endroit est celui du toucher : le train avance pendant que l'on écrit. */
+function observer() {
+  const lieu = reperer(ligne, trajet.sens, trajet.cote, trajet.suivi.estimer(trajet.source.maintenant()));
+  voix.taire();
+  trajet.observation = { t: Date.now(), ...lieu, vers: trajet.cote, texte: "" };
+  // Gardée dès maintenant : le texte déjà écrit survit à une fermeture de l'appli.
+  trajet.observations.push(trajet.observation);
+  $("observer").hidden = true;
+  $("observation").hidden = false;
+  $("observation-suite").textContent = "";
+  $("observation-noter").disabled = true;
+  $("observation-lieu").textContent = `${lieu.m == null ? "Le GPS n'est pas calé : seule l'heure est notée." : "L'endroit est noté."} Prends ton temps, ou dicte avec le micro du clavier. Les annonces attendent.`;
+  $("observation-texte").focus(); // dans le toucher, sinon l'iPhone n'ouvre pas le clavier
+}
+
+function fermerObservation() {
+  trajet.observation = null;
+  $("observation-texte").value = "";
+  $("observation-texte").blur();
+  $("observation").hidden = true;
+  $("observer").hidden = false;
+  $("observation-suite").textContent = "";
+  sauver();
+}
+
+function noterObservation() {
+  const { texte } = trajet.observation;
+  if (!texte) return;
+  fermerObservation();
+  voix.reveiller();
+  $("observation-suite").textContent = `Noté : ${texte}`;
+}
+
+function annulerObservation() {
+  trajet.observations = trajet.observations.filter((o) => o !== trajet.observation);
+  fermerObservation();
+  voix.reveiller();
 }
 
 const MESSAGES = {
@@ -285,43 +333,79 @@ function terminer() {
 
 // --- Bilan ---
 
-let fichier = null;
+let envois = lire(CLE_ENVOIS) ?? []; // { nom, texte, simule }
+let version = "inconnue";
 
-function bilan({ sens, cote, debut, simule, journal }) {
-  const n = journal.length;
-  $("bilan-texte").textContent = n ? `${n} annonce${n > 1 ? "s" : ""} pendant ce trajet${simule ? " simulé" : ""}.` : "Aucune annonce pendant ce trajet.";
-  const signales = journal.filter((a) => a.avis && a.avis !== "vu");
-  $("bilan-liste").replaceChildren(...signales.map((a) => element("li", `${a.nom} : ${a.avis}`)));
-  $("envoyer").hidden = $("envoi").hidden = !n;
-  const jour = new Date(debut).toISOString().slice(0, 16).replace(/[:T]/g, "-");
+/** Le texte à transmettre : la ligne, le sens, le côté et la version suffisent à le comprendre. */
+function rapport({ ligne: id, sens, cote, debut, simule, journal, observations = [] }) {
+  const vues = observations.filter((o) => o.texte);
   const texte = [
-    `Balade en train : ${extremites(ligne, sens).join(" → ")}, ${COTES[cote].toLowerCase()}${simule ? " (TRAJET SIMULÉ)" : ""}`,
+    `Balade en train : ${extremites(lignes.find((l) => l.id === id), sens).join(" → ")}, ${COTES[cote].toLowerCase()}${simule ? " (TRAJET SIMULÉ)" : ""}`,
+    `Ligne ${id}, sens ${sens}, version ${version}`,
     `Début : ${new Date(debut).toLocaleString("fr-FR")}`,
     "",
     ...journal.map((a) => `${new Date(a.t).toLocaleTimeString("fr-FR")}  [${a.avis ?? "sans avis"}]  ${a.id} : ${a.texte}${a.passage ? ` (« maintenant » à ${new Date(a.passage).toLocaleTimeString("fr-FR")})` : ""}`),
     "",
+    ...(vues.length ? ["Observations (l'endroit est celui du train au moment du toucher) :", ...vues.map(ligneObservation), ""] : []),
   ].join("\n");
-  // Prêt d'avance : le partage doit suivre immédiatement le toucher.
-  fichier = new File([texte], `balade-${jour}.txt`, { type: "text/plain" });
+  const jour = new Date(debut).toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  return { nom: `balade-${id}-${jour}.txt`, texte, simule: Boolean(simule) };
+}
+
+/** Met les remarques d'un trajet dans la file d'envoi. Un essai simulé n'y reste pas. */
+function garder(fini) {
+  envois = lire(CLE_ENVOIS) ?? []; // sans ce qui est déjà transmis
+  if (fini.journal.length || fini.observations?.some((o) => o.texte)) envois.push(rapport(fini));
+  ecrire(CLE_ENVOIS, envois.filter((e) => !e.simule));
+}
+
+function ligneObservation({ t, texte, vers, cote, m, lat, lon, kmh }) {
+  const lieu = m == null ? "endroit inconnu" : `m ${m}, voie ${lat}, ${lon}, ${kmh} km/h`;
+  return `${new Date(t).toLocaleTimeString("fr-FR")}  [observation]  ${LIEUX[vers]} (côté ${cote} de la ligne), ${lieu} : ${texte}`;
+}
+
+function bilan(fini) {
+  const { simule, journal, observations } = fini;
+  const vues = observations.filter((o) => o.texte);
+  const n = journal.length;
+  $("bilan-texte").textContent = n ? `${n} annonce${n > 1 ? "s" : ""} pendant ce trajet${simule ? " simulé" : ""}.` : "Aucune annonce pendant ce trajet.";
+  garder(fini);
+  const signales = journal.filter((a) => a.avis && a.avis !== "vu");
+  $("bilan-liste").replaceChildren(
+    ...signales.map((a) => element("li", `${a.nom} : ${a.avis}`)),
+    ...vues.map((o) => element("li", `Tu as vu : ${o.texte}`)),
+  );
+  $("envoyer").hidden = $("envoi").hidden = !n && !vues.length;
+  $("envoi").textContent = ENVOI;
   montrer("bilan");
 }
 
+const ENVOI = $("envoi").textContent;
+
 async function envoyer() {
-  if (navigator.canShare?.({ files: [fichier] })) {
+  // Rien d'asynchrone avant le partage : il doit suivre immédiatement le toucher.
+  const fichiers = envois.map((e) => new File([e.texte], e.nom, { type: "text/plain" }));
+  const transmis = (message) => {
+    ecrire(CLE_ENVOIS, []);
+    $("envoi").textContent = $("envoi-accueil").textContent = message;
+  };
+  if (navigator.canShare?.({ files: fichiers })) {
     try {
-      await navigator.share({ files: [fichier] });
-      $("envoi").textContent = "Fichier transmis.";
+      await navigator.share({ files: fichiers });
+      transmis("Fichier transmis. Merci !");
       return;
     } catch (e) {
       if (e.name === "AbortError") return;
     }
   }
-  const lien = element("a");
-  lien.href = URL.createObjectURL(fichier);
-  lien.download = fichier.name;
-  lien.click();
-  setTimeout(() => URL.revokeObjectURL(lien.href), 60000);
-  $("envoi").textContent = "Fichier enregistré dans les téléchargements.";
+  for (const fichier of fichiers) {
+    const lien = element("a");
+    lien.href = URL.createObjectURL(fichier);
+    lien.download = fichier.name;
+    lien.click();
+    setTimeout(() => URL.revokeObjectURL(lien.href), 60000);
+  }
+  transmis("Fichier enregistré dans les téléchargements : joins-le à un message pour la personne qui t'a donné l'appli.");
 }
 
 // --- Installation ---
@@ -355,6 +439,9 @@ for (const radio of document.getElementsByName("cote")) {
   radio.onchange = () => noterChoix({ cote: radio.value });
 }
 $("partir").onclick = () => {
+  // Un trajet quitté sans « Terminer » garde ses remarques.
+  const oublie = lire(CLE_TRAJET);
+  if (oublie && lignes.some((l) => l.id === oublie.ligne)) garder(oublie);
   localStorage.removeItem(CLE_TRAJET);
   demarrer();
 };
@@ -388,7 +475,23 @@ $("avis").onclick = ({ target }) => {
   for (const b of $("avis").children) b.setAttribute("aria-pressed", String(b === target));
   sauver();
 };
-$("envoyer").onclick = envoyer;
+$("observer").onclick = observer;
+$("observation-texte").oninput = ({ target }) => {
+  trajet.observation.texte = target.value.replace(/\s+/g, " ").trim();
+  $("observation-noter").disabled = !trajet.observation.texte;
+  sauver();
+};
+$("observation-texte").onkeydown = (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  noterObservation();
+};
+$("observation").onsubmit = (e) => {
+  e.preventDefault();
+  noterObservation();
+};
+$("observation-annuler").onclick = annulerObservation;
+$("envoyer").onclick = $("envoyer-accueil").onclick = envoyer;
 $("retour").onclick = accueil;
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !trajet) return;
@@ -405,6 +508,8 @@ $("reperes").onchange = () => noterChoix({ reperes: $("reperes").checked });
 voix.quandVoixChangent(listerVoix);
 navigator.storage?.persist?.();
 
+// Pendant une mise à jour, l'ancienne version, encore affichée, est la première.
+version = (await globalThis.caches?.keys())?.find((c) => c.startsWith("balade-"))?.slice(7) ?? version;
 lignes = await (await fetch("lignes/index.json")).json();
 $("ligne").replaceChildren(...lignes.map((l) => new Option(l.nom, l.id)));
 $("ligne").hidden = lignes.length < 2;
