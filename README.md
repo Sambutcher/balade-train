@@ -3,7 +3,7 @@
 Une appli web qui annonce à voix haute ce que l'on voit par la fenêtre du train : gares, patrimoine, usines, nature.
 Elle suit le train avec le GPS du téléphone, n'annonce que ce qui est du côté du voyageur, et marche sans réseau.
 
-Lignes : Paris – Cherbourg, Nantes – Paris, Paris – Lyon et Lyon – Grenoble.
+Lignes : Paris – Cherbourg, Nantes – Paris, Paris – Lyon, Lyon – Grenoble et Saint-Malo – Paris.
 
 ## Fichiers
 
@@ -27,6 +27,7 @@ Lignes : Paris – Cherbourg, Nantes – Paris, Paris – Lyon et Lyon – Greno
    traverse (rivière, tunnel, région) et s'annonce des deux côtés.
    `"etendu": true` désigne une région que l'on traverse : l'appli dit « Vous traversez… », sans délai ni « maintenant ».
    `"vue": [lat, lon]` indique, pour un élément lointain, l'endroit de la voie d'où l'annoncer.
+   `"vitesses": [[0, 120], [87000, 290]]` (mètres depuis le départ, km/h) sert aux lignes dont une partie est à grande vitesse.
 2. Lancer `python outils/completer_ligne.py paris-cherbourg`, puis `python outils/preparer_ligne.py paris-cherbourg` (dépendances en tête du script). Il signale ce que le relief cache
    et ce qui est trop petit à cette distance. Un élément lointain doit dire quoi chercher (forme, position).
    Les arbres et les bâtiments ne sont pas pris en compte : seuls les essais en train les révèlent.

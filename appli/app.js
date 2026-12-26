@@ -1,4 +1,4 @@
-import { creerAnnonceur, creerSuivi, nomGare, programme, reperer } from "./guide.js";
+import { creerAnnonceur, creerSuivi, nomGare, programme, reperer, vitesseHabituelle } from "./guide.js";
 import { simuler, suivreGps } from "./position.js";
 import * as voix from "./voix.js";
 
@@ -144,8 +144,9 @@ function demarrer({ reprise = null, simulation = null } = {}) {
   preparer();
   const recevoir = (pos) => trajet?.suivi.recevoir(pos);
   if (simulation) {
-    const vitesse = lignes.find((l) => l.id === ligne.id).vitesse / 3.6;
-    const depart = Math.max(0, simulation.depart - 30 * vitesse); // pour entendre aussi la gare choisie
+    const unique = lignes.find((l) => l.id === ligne.id).vitesse;
+    const vitesse = (m) => vitesseHabituelle(ligne, m, unique);
+    const depart = Math.max(0, simulation.depart - 30 * vitesse(sens === "aller" ? simulation.depart : ligne.longueur - simulation.depart)); // pour entendre aussi la gare choisie
     trajet.source = simuler(ligne, sens, depart, vitesse, {
       recevoir,
       parle: voix.parle,

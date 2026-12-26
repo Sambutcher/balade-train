@@ -271,10 +271,15 @@ def candidats(ligne, tunnels):
 
 def main():
     ligne, tunnels = base.tracer(*base.construire_reseau(base.charger_voies()))
-    vitesse = base.contenu.get("vitesse_basse") or next(
+    unique = base.contenu.get("vitesse_basse") or next(
         x["vitesse"] for x in json.loads((base.RACINE / "lignes/index.json").read_text()) if x["id"] == base.contenu["id"]
     )
-    pas = vitesse / 3.6 * PAS_S
+    paliers = base.contenu.get("vitesses") or [[0, unique]]
+
+    def en_s(m, secondes):
+        """Mètres parcourus en tant de secondes, à la vitesse habituelle du train à cet endroit."""
+        return next(v for debut, v in reversed(paliers) if m >= debut) / 3.6 * secondes
+
     deja = [(ligne.project(Point(base.en_metres(g["lon"], g["lat"]))), "2", g["nom"]) for g in base.contenu["gares"]]
     for e in base.contenu["elements"]:
         m, cote, _ = base.placer(ligne, tunnels, e)
@@ -286,14 +291,14 @@ def main():
         """Ni répété, ni collé à une autre annonce du même côté."""
         m, cote, _, _, nom, _, _ = c
         if re.match("(un|une|des) ", c[5]) or c[4] == "Ligne à haute tension":  # sans nom : peut revenir, mais pas coup sur coup
-            if any(texte == nom and abs(m2 - m) < pas * 2 for m2, _, texte in deja):
+            if any(texte == nom and abs(m2 - m) < en_s(m, PAS_S) * 2 for m2, _, texte in deja):
                 return False
             nom = f"{nom} {m:.0f}"
         elif c[2] < 1:  # une simple route : seul son emplacement compte
             nom = f"{nom} {m:.0f}"
         court = cle(re.sub(r" \(.*", "", nom))
         for m2, cote2, texte in deja:
-            if (cote == "2" or cote2 in ("2", cote)) and abs(m2 - m) < pas * 0.25:
+            if (cote == "2" or cote2 in ("2", cote)) and abs(m2 - m) < en_s(m, PAS_S) * 0.25:
                 return False
             if abs(m2 - m) < 5000 and court in cle(texte):
                 return False
@@ -310,6 +315,7 @@ def main():
         cote = cotes[-1]
         m = 0
         while m < ligne.length:
+            pas, minute = en_s(m, PAS_S), en_s(m, 60)
             suivant = min((x for x, c, _ in deja if x > m and c in ("2", cote)), default=ligne.length)
             if suivant - m <= pas:
                 m = suivant if suivant > m else ligne.length
@@ -317,13 +323,13 @@ def main():
             fenetre = [c for c in possibles if c[1] in cotes and m < c[0] < suivant and utile(c) and (cote != "2" or c[2] >= 2.5)]
             proches = [c for c in fenetre if c[0] - m <= pas]
             if not proches and fenetre:  # un peu plus loin, mais dans la minute
-                proches = [c for c in fenetre if c[0] - m <= vitesse / 3.6 * 60]
+                proches = [c for c in fenetre if c[0] - m <= minute]
             if proches:  # le plus intéressant, puis le plus loin
                 c = max(proches, key=lambda c: (c[2] >= 2, c[2] + 3 * (c[0] - m) / pas))
             elif fenetre:
                 c = min(fenetre, key=lambda c: c[0])
             else:
-                if cote != "2" and suivant - m > vitesse / 3.6 * 60:
+                if cote != "2" and suivant - m > minute:
                     print(f"  silence côté {cote} : km {m / 1000:.1f} à {suivant / 1000:.1f}")
                 m = suivant
                 continue

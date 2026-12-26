@@ -2,5 +2,6 @@
   { "id": "paris-cherbourg", "nom": "Paris – Cherbourg", "depart": "Paris", "arrivee": "Cherbourg", "vitesse": 140 },
   { "id": "nantes-paris", "nom": "Nantes – Paris", "depart": "Nantes", "arrivee": "Paris", "vitesse": 220 },
   { "id": "paris-lyon", "nom": "Paris – Lyon", "depart": "Paris", "arrivee": "Lyon", "vitesse": 290 },
-  { "id": "lyon-grenoble", "nom": "Lyon – Grenoble", "depart": "Lyon", "arrivee": "Grenoble", "vitesse": 120 }
+  { "id": "lyon-grenoble", "nom": "Lyon – Grenoble", "depart": "Lyon", "arrivee": "Grenoble", "vitesse": 120 },
+  { "id": "saint-malo-paris", "nom": "Saint-Malo – Paris", "depart": "Saint-Malo", "arrivee": "Paris", "vitesse": 220 }
 ]

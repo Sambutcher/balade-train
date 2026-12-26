@@ -265,6 +265,7 @@ def main():
     sortie = {
         "id": contenu["id"], "nom": contenu["nom"], "depart": contenu["depart"], "arrivee": contenu["arrivee"],
         "longueur": round(ligne.length),
+        **({"vitesses": contenu["vitesses"]} if "vitesses" in contenu else {}),
         "tunnels": [[round(d), round(f)] for d, f in tunnels],
         # Chaque point : latitude, longitude, mètres depuis le départ.
         "trace": [[*(round(v, 5) for v in en_degres(*p)[::-1]), round(ligne.project(Point(p)))] for p in simple.coords],
