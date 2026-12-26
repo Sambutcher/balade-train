@@ -29,6 +29,7 @@ RACINE = Path(__file__).resolve().parent.parent
 CACHE = RACINE / ".cache"
 VERSION_OVERTURE = "2026-12-16.0"
 PAS_VUE_M = 100
+RAYON_GARE_M = 200
 PORTEE_VUE_M = 1500
 
 contenu = json.loads((RACINE / "lignes" / sys.argv[1] / "contenu.json").read_text())
@@ -97,9 +98,27 @@ def construire_reseau(voies):
                         tunnels.append((d, f))
             poids = morceau.length * cout
             if not reseau.has_edge(debut, fin) or reseau.edges[debut, fin]["poids"] > poids:
-                reseau.add_edge(debut, fin, poids=poids, trace=morceau, debut=debut, tunnels=tunnels)
+                reseau.add_edge(debut, fin, poids=poids, trace=morceau, debut=debut, tunnels=tunnels, nom=nom)
     principal = max(nx.connected_components(reseau), key=len)
     return reseau.subgraph(principal), noeuds
+
+
+def sans_rebroussement(reseau):
+    """Graphe des tronçons orientés, reliés seulement si un train peut continuer sans repartir en arrière."""
+    def cap(a, b, arrivee):
+        points = list(reseau.edges[a, b]["trace"].coords)
+        if reseau.edges[a, b]["debut"] != a:
+            points.reverse()
+        (x1, y1), (x2, y2) = points[-2:] if arrivee else points[:2]
+        return math.atan2(y2 - y1, x2 - x1)
+
+    sens = nx.DiGraph()
+    for n in reseau:
+        for a in reseau[n]:
+            for c in reseau[n]:
+                if a != c and math.cos(cap(a, n, True) - cap(n, c, False)) > 0.5:
+                    sens.add_edge((a, n), (n, c), poids=reseau.edges[n, c]["poids"])
+    return sens
 
 
 def tracer(reseau, noeuds):
@@ -107,8 +126,27 @@ def tracer(reseau, noeuds):
         x, y = en_metres(gare["lon"], gare["lat"])
         return min(reseau, key=lambda n: (noeuds[n][0] - x) ** 2 + (noeuds[n][1] - y) ** 2)
 
-    chemin = nx.shortest_path(reseau, proche(contenu["gares"][0]), proche(contenu["gares"][-1]), weight="poids")
-    points, tunnels, position = [], [], 0
+    # Le plus court chemin suffit en général ; « passer_par » lève les ambiguïtés avec des gares.
+    noms = {g["nom"]: g for g in contenu["gares"]}
+    etapes = [contenu["gares"][0], *(noms[n] for n in contenu.get("passer_par", [])), contenu["gares"][-1]]
+    sens = sans_rebroussement(reseau)
+    depart = proche(etapes[0])
+    atteints = {(depart, v): (reseau.edges[depart, v]["poids"], [depart, v]) for v in reseau[depart]}
+    for etape in etapes[1:]:
+        # Une gare a plusieurs voies : toutes celles à quai restent possibles jusqu'à l'étape suivante.
+        x, y = en_metres(etape["lon"], etape["lat"])
+        a_quai = {n for n in reseau if math.dist(noeuds[n], (x, y)) < RAYON_GARE_M} | {proche(etape)}
+        for etat, (cout, _) in atteints.items():
+            sens.add_edge("départ", etat, poids=cout)
+        couts, trajets = nx.single_source_dijkstra(sens, "départ", weight="poids")
+        sens.remove_node("départ")
+        atteints = {
+            e: (couts[e], atteints[trajets[e][1]][1] + [n for _, n in trajets[e][2:]])
+            for e in couts if e != "départ" and e[1] in a_quai
+        }
+    but = proche(etapes[-1])
+    chemin = min((v for e, v in atteints.items() if e[1] == but), default=min(atteints.values()))[1]
+    points, tunnels, position, noms_voies = [], [], 0, {}
     for a, b in zip(chemin, chemin[1:]):
         arete = reseau.edges[a, b]
         morceau, inverse = arete["trace"], arete["debut"] != a
@@ -118,6 +156,8 @@ def tracer(reseau, noeuds):
                 d, f = 1 - f, 1 - d
             tunnels.append([position + d * morceau.length, position + f * morceau.length])
         position += morceau.length
+        noms_voies[arete["nom"]] = noms_voies.get(arete["nom"], 0) + morceau.length
+    print("Voies empruntées :", {n or "sans nom": round(m / 1000) for n, m in noms_voies.items() if m > 500})
     fusion = []
     for d, f in sorted(tunnels):
         if fusion and d - fusion[-1][1] < 5:
@@ -178,8 +218,13 @@ def main():
             float(r) for r in reperes
             if not sous_terre(r) and se_voit(ligne.interpolate(r).coords[0], cible, e["hauteur"])
         ]
-        if len(vus) < len(reperes) * 0.4:
+        if "vue" not in e and len(vus) < len(reperes) * 0.4:
             print(f"  à vérifier, peu visible : {e['id']} ({len(vus)}/{len(reperes)})")
+        if "vue" in e:  # élément lointain, vu d'ailleurs que du point le plus proche : [lat, lon] sur la voie
+            m = ligne.project(Point(en_metres(*e["vue"][::-1])))
+            if not se_voit(ligne.interpolate(m).coords[0], cible, e["hauteur"]):
+                print(f"  à vérifier, caché depuis le point de vue indiqué : {e['id']}")
+            return m, "G" if vectoriel > 0 else "D", ligne.distance(Point(cible))
         # Le meilleur point de vue est l'endroit visible le plus proche.
         meilleur = min(vus, key=lambda r: abs(r - m)) if vus else m
         m = m if abs(meilleur - m) <= PAS_VUE_M else meilleur
@@ -195,6 +240,9 @@ def main():
             m, cote, distance = ligne.project(Point(en_metres(e["lon"], e["lat"]))), "2", 0
         else:
             m, cote, distance = situer(e)
+            # Essai du 26 décembre 2026 : l'abbaye d'Ardenne, 25 m de haut à 1 570 m, était introuvable.
+            if e["type"] != "nature" and distance > 1000 and e["hauteur"] < 0.02 * distance:
+                print(f"  à retirer, trop petit à cette distance : {e['id']} ({e['hauteur']} m à {distance:.0f} m)")
         elements.append({"id": e["id"], "type": e["type"], "nom": e["nom"], "m": round(m), "cote": cote,
                          "distance": round(distance, -1), "texte": e["texte"], "source": e["source"]})
     elements.sort(key=lambda e: e["m"])

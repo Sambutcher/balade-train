@@ -1,0 +1,42 @@
+{
+  "id": "paris-lyon",
+  "nom": "Paris – Lyon",
+  "depart": "Paris",
+  "arrivee": "Lyon",
+  "emprise": [2.2, 45.6, 5.1, 48.95],
+  "lignes_osm": ["Ligne de Combs-la-Ville à Saint-Louis (LGV)"],
+  "passer_par": ["Le Creusot TGV"],
+  "gares": [
+    {"nom": "Paris Gare de Lyon", "lat": 48.844888, "lon": 2.37352},
+    {"nom": "Le Creusot TGV", "lat": 46.765343, "lon": 4.499513},
+    {"nom": "Mâcon-Loché TGV", "lat": 46.282884, "lon": 4.778876},
+    {"nom": "Lyon Part-Dieu", "lat": 45.760559, "lon": 4.859355}
+  ],
+  "elements": [
+    {"id": "marne", "type": "nature", "nom": "La Marne", "lat": 48.81614, "lon": 2.41597, "cote": "2", "texte": "la Marne, juste avant qu'elle rejoigne la Seine.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "fort-charenton", "type": "histoire", "nom": "Fort de Charenton", "lat": 48.811, "lon": 2.429, "hauteur": 8, "texte": "le fort de Charenton, construit dans les années 1840 pour défendre Paris. La gendarmerie l'occupe.", "source": "https://fr.wikipedia.org/wiki/Fort_de_Charenton"},
+    {"id": "yerres", "type": "nature", "nom": "L'Yerres", "lat": 48.70575, "lon": 2.49622, "cote": "2", "texte": "l'Yerres. Le peintre Caillebotte, dont la famille avait une propriété sur ses bords, y a peint plus de 80 tableaux.", "source": "https://fr.wikipedia.org/wiki/Yerres_(Essonne)"},
+    {"id": "villefermoy", "type": "nature", "nom": "Forêt de Villefermoy", "lat": 48.48316, "lon": 2.85604, "cote": "2", "texte": "la forêt de Villefermoy, au cœur de la Brie.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "seine", "type": "nature", "nom": "La Seine", "lat": 48.39679, "lon": 2.9781, "cote": "2", "texte": "la Seine, en amont de Montereau, où elle reçoit l'Yonne.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "aqueduc-vanne", "type": "patrimoine", "nom": "Aqueduc de la Vanne", "lat": 48.2154, "lon": 3.32241, "cote": "2", "texte": "l'aqueduc de la Vanne, terminé en 1874. Long de 156 kilomètres, il apporte toujours de l'eau à Paris.", "source": "https://fr.wikipedia.org/wiki/Aqueduc_de_la_Vanne"},
+    {"id": "vanne", "type": "nature", "nom": "La Vanne", "lat": 48.17014, "lon": 3.37625, "cote": "2", "texte": "la Vanne, la rivière dont les sources alimentent Paris.", "source": "https://fr.wikipedia.org/wiki/Aqueduc_de_la_Vanne"},
+    {"id": "foret-othe", "type": "nature", "nom": "Forêt d'Othe", "lat": 48.05214, "lon": 3.57911, "cote": "2", "texte": "la forêt d'Othe, un grand massif boisé entre Sens et Troyes.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "canal-bourgogne", "type": "patrimoine", "nom": "Canal de Bourgogne", "lat": 47.98217, "lon": 3.67764, "cote": "2", "texte": "le canal de Bourgogne, long de 242 kilomètres. Ouvert en entier en 1832, il relie l'Yonne à la Saône.", "source": "https://fr.wikipedia.org/wiki/Canal_de_Bourgogne"},
+    {"id": "eoliennes-pasilly", "type": "industrie", "nom": "Éoliennes de Pasilly", "lat": 47.7107, "lon": 4.065, "hauteur": 120, "texte": "les éoliennes de Moulins et Pasilly, de part et d'autre de la voie.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "record", "type": "histoire", "nom": "Record de 1981", "lat": 47.61396, "lon": 4.12027, "cote": "2", "texte": "la zone du record de 1981. Le 26 février, une rame y a roulé à 380 kilomètres à l'heure, un record du monde sur rail.", "source": "https://fr.wikipedia.org/wiki/LGV_Sud-Est"},
+    {"id": "pisy", "type": "patrimoine", "nom": "Château de Pisy", "lat": 47.5537, "lon": 4.1372, "hauteur": 20, "texte": "le château de Pisy, une forteresse du treizième siècle, remaniée jusqu'à la Renaissance.", "source": "https://fr.wikipedia.org/wiki/Château_de_Pisy"},
+    {"id": "serein", "type": "nature", "nom": "Le Serein", "lat": 47.43729, "lon": 4.20554, "cote": "2", "texte": "le Serein, un affluent de l'Yonne qui passe aussi à Chablis.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "point-haut", "type": "nature", "nom": "Point culminant de la ligne", "lat": 47.21409, "lon": 4.30753, "cote": "2", "texte": "le secteur le plus haut de la ligne, vers 480 mètres d'altitude.", "source": "https://registry.opendata.aws/terrain-tiles/"},
+    {"id": "morvan", "type": "nature", "nom": "Le Morvan", "lat": 47.14726, "lon": 4.34253, "cote": "2", "texte": "le bord du Morvan, un petit massif de granite et de forêts. Il fournit beaucoup de sapins de Noël.", "source": "https://fr.wikipedia.org/wiki/Morvan"},
+    {"id": "arroux", "type": "nature", "nom": "L'Arroux", "lat": 47.03295, "lon": 4.36706, "cote": "2", "texte": "l'Arroux, qui descend vers Autun, puis rejoint la Loire.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "etang-brandon", "type": "nature", "nom": "Étang de Brandon", "lat": 46.8607, "lon": 4.4895, "hauteur": 3, "texte": "l'étang de Brandon, un réservoir d'une quarantaine d'hectares.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "canal-centre", "type": "patrimoine", "nom": "Canal du Centre", "lat": 46.75505, "lon": 4.50257, "cote": "2", "texte": "le canal du Centre, terminé en 1793. Il relie la Loire à la Saône.", "source": "https://fr.wikipedia.org/wiki/Canal_du_Centre_(France)"},
+    {"id": "cluny", "type": "patrimoine", "nom": "Abbaye de Cluny", "lat": 46.4343, "lon": 4.6585, "hauteur": 50, "texte": "Cluny. Cherche son clocher à huit côtés, dernier reste de ce qui fut la plus grande église d'Occident.", "source": "https://fr.wikipedia.org/wiki/Abbaye_de_Cluny"},
+    {"id": "solutre", "type": "nature", "nom": "Roches de Solutré et de Vergisson", "lat": 46.2987, "lon": 4.7181, "hauteur": 5, "vue": [46.301, 4.76534], "texte": "les roches de Solutré et de Vergisson. Cherche deux éperons au-dessus des vignes. François Mitterrand montait à Solutré chaque année.", "source": "https://fr.wikipedia.org/wiki/Roche_de_Solutré"},
+    {"id": "saone", "type": "nature", "nom": "La Saône", "lat": 46.2631, "lon": 4.81308, "cote": "2", "texte": "la Saône, qui rejoint le Rhône à Lyon.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "dombes", "type": "nature", "nom": "La Dombes", "lat": 46.00908, "lon": 4.85637, "cote": "2", "texte": "la Dombes, le pays aux mille étangs. Ils ont été creusés par l'homme, surtout par des moines.", "source": "https://fr.wikipedia.org/wiki/Dombes"},
+    {"id": "monts-or", "type": "nature", "nom": "Monts d'Or", "lat": 45.849, "lon": 4.7791, "hauteur": 10, "vue": [45.85586, 4.8869], "texte": "les monts d'Or lyonnais. Ce sont les collines à l'horizon, juste au nord de Lyon.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "rhone", "type": "nature", "nom": "Le Rhône", "lat": 45.78685, "lon": 4.85999, "cote": "2", "texte": "le Rhône, venu des Alpes suisses et du lac Léman.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "tete-or", "type": "nature", "nom": "Parc de la Tête d'Or", "lat": 45.7774, "lon": 4.8554, "hauteur": 15, "texte": "le parc de la Tête d'Or, ouvert en 1857. Il couvre 117 hectares, avec un lac et un zoo.", "source": "https://fr.wikipedia.org/wiki/Parc_de_la_Tête-d'Or"}
+  ]
+}

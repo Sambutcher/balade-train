@@ -13,6 +13,7 @@ function rouler(ligne, sens, cote, v, { bruit = 0 } = {}) {
   const elements = programme(ligne, sens, cote);
   const annonceur = creerAnnonceur(elements);
   const dites = [];
+  const reperes = [];
   let libre = 0;
   for (let s = 0; s * v <= ligne.longueur; s++) {
     const p = s * v;
@@ -26,9 +27,13 @@ function rouler(ligne, sens, cote, v, { bruit = 0 } = {}) {
     const a = annonceur.suivant(suivi.estimer(s * 1000));
     if (!a) continue;
     libre = s + dureeVoix(a.texte);
+    if (a.repere) {
+      reperes.push({ id: a.element.id, ecart: (p - a.element.p) / v });
+      continue;
+    }
     dites.push({ ...a, avance: (a.element.p - p) / v, fin: (a.element.p - p) / v - dureeVoix(a.texte) });
   }
-  return { elements, dites };
+  return { elements, dites, reperes };
 }
 
 for (const { id, vitesse } of index) {
@@ -47,10 +52,12 @@ for (const { id, vitesse } of index) {
   for (const sens of ["aller", "retour"])
     for (const cote of ["G", "D"])
       test(`${id} ${sens} ${cote} : tout est annoncé, à temps et une seule fois`, () => {
-        const { elements, dites } = rouler(ligne, sens, cote, vitesse / 3.6, { bruit: 20 });
+        const { elements, dites, reperes } = rouler(ligne, sens, cote, vitesse / 3.6, { bruit: 20 });
         const manques = elements.filter((e) => !dites.some((d) => d.element.id === e.id)).map((e) => e.id);
         assert.deepEqual(manques, []);
         assert.equal(new Set(dites.map((d) => d.element.id)).size, dites.length);
+        assert.ok(reperes.length > dites.length * 0.6, `« maintenant » : ${reperes.length} sur ${dites.length}`);
+        for (const r of reperes) assert.ok(r.ecart > -3 && r.ecart < 5, `« maintenant » décalé : ${r.id} ${r.ecart} s`);
         for (const d of dites) {
           assert.ok(d.avance <= 62, `${d.element.id} trop tôt : ${d.avance} s`);
           // Une annonce courte peut finir au passage, jamais longtemps après (sauf la gare de départ).
@@ -118,6 +125,16 @@ test("à l'arrêt, seule la gare où l'on se trouve est annoncée", () => {
   const p = element("gare-caen").m;
   assert.equal(annonceur.suivant({ etat: "ok", p, v: 0 }).texte, "Gare de Caen.");
   assert.equal(annonceur.suivant({ etat: "ok", p, v: 0 }), null);
+});
+
+test("« maintenant » est dit au passage, une fois, et peut être coupé", () => {
+  const e = { id: "a", type: "nature", nom: "La mer", cote: "D", texte: "la mer.", p: 1000 };
+  const dire = (options) => {
+    const annonceur = creerAnnonceur([e], new Set(), options);
+    return Array.from({ length: 40 }, (_, s) => [s, annonceur.suivant({ etat: "ok", p: s * 40, v: 40 })?.texte]).filter((x) => x[1]);
+  };
+  assert.deepEqual(dire(), [[5, "À droite, dans 20 secondes : la mer."], [24, "Maintenant."]]);
+  assert.equal(dire({ reperes: false }).length, 1);
 });
 
 test("les phrases sont correctes", () => {
