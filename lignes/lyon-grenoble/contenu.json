@@ -1,0 +1,37 @@
+{
+  "id": "lyon-grenoble",
+  "nom": "Lyon – Grenoble",
+  "depart": "Lyon",
+  "arrivee": "Grenoble",
+  "emprise": [4.75, 45.0, 5.9, 45.85],
+  "lignes_osm": ["Ligne de Lyon-Perrache à Marseille-Saint-Charles (via Grenoble)"],
+  "passer_par": ["Bourgoin-Jallieu", "Voiron"],
+  "gares": [
+    {"nom": "Lyon Part-Dieu", "lat": 45.760559, "lon": 4.859355},
+    {"nom": "Vénissieux", "lat": 45.705551, "lon": 4.888109},
+    {"nom": "La Verpillière", "lat": 45.6276, "lon": 5.150866},
+    {"nom": "Bourgoin-Jallieu", "lat": 45.583954, "lon": 5.273401, "texte": "Une ville du textile : on y imprimait des étoffes et on y tissait la soie."},
+    {"nom": "La Tour-du-Pin", "lat": 45.560277, "lon": 5.450092},
+    {"nom": "Saint-André-le-Gaz", "lat": 45.544518, "lon": 5.524187},
+    {"nom": "Rives", "lat": 45.357535, "lon": 5.491893},
+    {"nom": "Voiron", "lat": 45.364037, "lon": 5.595054},
+    {"nom": "Moirans", "lat": 45.322185, "lon": 5.581915},
+    {"nom": "Grenoble", "lat": 45.191493, "lon": 5.714584}
+  ],
+  "elements": [
+    {"id": "renault-trucks", "type": "industrie", "nom": "Renault Trucks, Vénissieux", "lat": 45.7021, "lon": 4.907, "hauteur": 14, "texte": "l'usine Renault Trucks de Vénissieux, l'ancien fief de Berliet. On y assemble des moteurs de camions.", "source": "https://fr.wikipedia.org/wiki/Renault_Trucks"},
+    {"id": "pupetieres", "type": "patrimoine", "nom": "Château de Pupetières", "lat": 45.4595, "lon": 5.4546, "hauteur": 25, "texte": "le château de Pupetières. Cherche ses toits pointus, dessinés par Viollet-le-Duc. Lamartine a tiré du lieu le poème Le Vallon.", "source": "https://fr.wikipedia.org/wiki/Château_de_Pupetières"},
+    {"id": "etang-lemps", "type": "nature", "nom": "Étang du Grand-Lemps", "lat": 45.4249, "lon": 5.41728, "cote": "2", "texte": "la réserve naturelle de l'étang du Grand-Lemps, au point le plus haut du trajet, vers 510 mètres.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "viaduc-fure", "type": "ligne", "nom": "Viaduc de la Fure", "lat": 45.36666, "lon": 5.4971, "cote": "2", "texte": "le viaduc de la Fure, au-dessus de la rivière du même nom.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "viaduc-voiron", "type": "ligne", "nom": "Viaduc de Voiron", "lat": 45.36512, "lon": 5.59059, "cote": "2", "texte": "le viaduc de Voiron. La ville est celle des caves de la Chartreuse, et le berceau des skis Rossignol, en 1907.", "source": "https://fr.wikipedia.org/wiki/Voiron"},
+    {"id": "constellium", "type": "industrie", "nom": "Constellium, Voreppe", "lat": 45.3094, "lon": 5.6076, "hauteur": 14, "texte": "le centre de recherche de Constellium, spécialiste de l'aluminium.", "source": "https://fr.wikipedia.org/wiki/Constellium"},
+    {"id": "echaillon", "type": "nature", "nom": "Bec de l'Échaillon", "lat": 45.298, "lon": 5.6009, "hauteur": 0, "texte": "le bec de l'Échaillon, l'éperon rocheux à la pointe nord du Vercors. Sa pierre a servi à l'Opéra Garnier et au pont Alexandre 3.", "source": "https://fr.wikipedia.org/wiki/Bec_de_l'Échaillon"},
+    {"id": "grande-sure", "type": "nature", "nom": "La Grande Sure", "lat": 45.3353, "lon": 5.7029, "hauteur": 0, "texte": "la Chartreuse. Le sommet à l'horizon est la Grande Sure, 1920 mètres. Le monastère se cache derrière cette crête.", "source": "https://fr.wikipedia.org/wiki/Massif_de_la_Chartreuse"},
+    {"id": "vercors", "type": "nature", "nom": "Massif du Vercors", "lat": 45.2352, "lon": 5.5974, "hauteur": 0, "texte": "le Vercors et ses falaises. Ce massif fut un grand maquis de la Résistance, écrasé en juillet 1944.", "source": "https://fr.wikipedia.org/wiki/Massif_du_Vercors"},
+    {"id": "vicat", "type": "industrie", "nom": "Cimenterie Vicat", "lat": 45.2316, "lon": 5.6694, "hauteur": 40, "texte": "la cimenterie Vicat de Saint-Égrève. Louis Vicat a percé en 1817 le secret des ciments qui durcissent sous l'eau.", "source": "https://fr.wikipedia.org/wiki/Vicat_(entreprise)"},
+    {"id": "neron", "type": "nature", "nom": "Le Néron", "lat": 45.2347, "lon": 5.7102, "hauteur": 100, "texte": "le Néron, une longue arête rocheuse de la Chartreuse, qui domine l'entrée de Grenoble.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "synchrotron", "type": "industrie", "nom": "Synchrotron européen", "lat": 45.2073, "lon": 5.6928, "hauteur": 12, "texte": "le synchrotron européen, un anneau de 844 mètres. Des électrons y produisent des rayons X pour explorer la matière.", "source": "https://fr.wikipedia.org/wiki/European_Synchrotron_Radiation_Facility"},
+    {"id": "isere", "type": "nature", "nom": "L'Isère", "lat": 45.20577, "lon": 5.70765, "cote": "2", "texte": "l'Isère, qui reçoit le Drac tout près d'ici.", "source": "https://www.openstreetmap.org/copyright"},
+    {"id": "bastille", "type": "patrimoine", "nom": "La Bastille de Grenoble", "lat": 45.1984, "lon": 5.7247, "hauteur": 40, "texte": "la Bastille, le fort accroché à la pente, au-dessus de la ville. On y monte dans les bulles du téléphérique.", "source": "https://www.openstreetmap.org/copyright"}
+  ]
+}

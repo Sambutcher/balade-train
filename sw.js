@@ -1,6 +1,6 @@
 // Garde l'appli et les lignes dans le téléphone, pour qu'elle s'ouvre sans réseau.
 // VERSION doit changer avec chaque fichier listé : lancer « node outils/version.mjs ».
-const VERSION = "balade-5c65744dee";
+const VERSION = "balade-c0f1ad7ec5";
 const FICHIERS = [
   "./",
   "index.html",
@@ -14,6 +14,9 @@ const FICHIERS = [
   "appli/icone-512.png",
   "lignes/index.json",
   "lignes/paris-cherbourg/ligne.json",
+  "lignes/nantes-paris/ligne.json",
+  "lignes/paris-lyon/ligne.json",
+  "lignes/lyon-grenoble/ligne.json",
 ];
 
 self.addEventListener("install", (e) => {
