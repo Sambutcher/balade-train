@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { creerAnnonceur, creerSuivi, dureeVoix, nomGare, phrase, programme, projeter, situer } from "../appli/guide.js";
+import { creerAnnonceur, creerSuivi, dureeVoix, nomGare, phrase, programme, projeter, reperer, situer } from "../appli/guide.js";
 import { aJour, fichiers } from "../outils/version.mjs";
 
 const lire = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
@@ -146,6 +146,16 @@ test("« maintenant » est dit au passage, une fois, et peut être coupé", () =
   };
   assert.deepEqual(dire(), [[5, "À droite, dans 20 secondes : la mer."], [24, "Maintenant."]]);
   assert.equal(dire({ reperes: false }).length, 1);
+});
+
+test("une observation est située là où est le train, du bon côté de la ligne", () => {
+  const ou = { etat: "ok", p: 100000, v: 40 };
+  const aller = reperer(ligne, "aller", "D", ou);
+  assert.deepEqual([aller.m, aller.cote, aller.kmh], [100000, "D", 144]);
+  assert.ok(Math.abs(projeter(ligne.trace, aller).m - 100000) < 5);
+  const retour = reperer(ligne, "retour", "D", ou);
+  assert.deepEqual([retour.m, retour.cote], [ligne.longueur - 100000, "G"]);
+  assert.deepEqual(reperer(ligne, "aller", "G", { etat: "perdu", p: 100000, v: 0 }), { cote: "G", m: null });
 });
 
 test("les phrases sont correctes", () => {
