@@ -116,8 +116,8 @@ def candidats(ligne, tunnels):
         traversees.sort()
         for (_, fin, avant), (debut, _, apres) in zip(traversees, traversees[1:]):
             if avant != apres and abs(debut - fin) < 100:
-                quoi = "deux départements, " if genre == "county" else ""
-                texte = f"la limite entre {quoi}{avant} et {apres}."
+                quoi = "département" if genre == "county" else "commune"
+                texte = f"vous changez de {quoi}, entre {avant} et {apres}."
                 ajouter(fin, "2", note, "lieu", f"{avant} – {apres}", texte, ligne.interpolate(fin))
 
     def commune(point):
@@ -142,7 +142,7 @@ def candidats(ligne, tunnels):
         if x["subtype"] in ("river", "canal", "stream"):
             if g.intersects(ligne):
                 point = ligne.intersection(g).representative_point()
-                ajouter(ligne.project(point), "2", 3 if x["subtype"] == "stream" else 5, "nature", nom, f"nous franchissons {texte}.", point)
+                ajouter(ligne.project(point), "2", 3 if x["subtype"] == "stream" else 5, "nature", nom, f"vous franchissez {texte}.", point)
         elif x["subtype"] in ("lake", "pond", "reservoir") and g.area > 8000:
             a_cote(g.representative_point(), 5, "nature", nom, f"{texte}.", 3, 600)
 
@@ -169,7 +169,7 @@ def candidats(ligne, tunnels):
         if (texte, round(m / 1000)) not in routes:
             routes[texte, round(m / 1000)] = True
             titre = re.sub("^(l'|la |une )", "", texte)
-            ajouter(m, "2", note, "lieu", titre[0].upper() + titre[1:], f"nous croisons {texte}.", point)
+            ajouter(m, "2", note, "lieu", titre[0].upper() + titre[1:], f"vous croisez {texte}.", point)
 
     batiments = telecharger("buildings", "building", ["names", "subtype", "class", "geometry"], f("names").is_valid())
     terrains = telecharger("base", "land_use", ["names", "subtype", "class", "geometry"], f("names").is_valid())
@@ -242,7 +242,7 @@ def main():
                 point = ligne.interpolate(ici)
                 lieu = commune(point)
                 if lieu and not any(d - 50 <= ici <= f + 50 for d, f in tunnels):
-                    proches = [(ici, cote, 0, "lieu", f"Commune {de(lieu)}", f"nous traversons la commune {de(lieu)}.", point)]
+                    proches = [(ici, cote, 0, "lieu", f"Commune {de(lieu)}", f"vous traversez la commune {de(lieu)}.", point)]
             if proches:  # le plus intéressant, puis le plus loin
                 c = max(proches, key=lambda c: (c[2] >= 2, c[2] + 3 * (c[0] - m) / pas))
             elif fenetre:
@@ -262,7 +262,7 @@ def main():
         while identifiant in vus:
             identifiant += "-b"
         vus.add(identifiant)
-        repere = {} if note else {"repere": False}  # pas de lieu précis : ni « dans 20 secondes », ni « maintenant »
+        repere = {"repere": False} if note in (0, 1, 6) else {}  # pas de lieu précis : ni « dans 20 secondes », ni « maintenant »
         sortie.append({"id": identifiant, "type": genre, "nom": nom, **repere, "lat": round(lat, 5), "lon": round(lon, 5),
                        "m": round(m), "cote": cote, "distance": round(point.distance(ligne), -1), "texte": texte, "source": SOURCE})
     chemin = base.RACINE / "lignes" / base.contenu["id"] / "complements.json"

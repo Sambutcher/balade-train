@@ -72,7 +72,7 @@ for (const { id, vitesse } of index) {
         for (const d of dites) {
           assert.ok(d.avance <= 62, `${d.element.id} trop tôt : ${d.avance} s`);
           // Une annonce courte peut finir au passage, jamais longtemps après (sauf la gare de départ).
-          assert.ok(d.fin > -6 || d.element.p < 6000, `${d.element.id} trop tard : ${d.fin} s`);
+          assert.ok(d.fin > (d.element.repere === false ? -16 : -6) || d.element.p < 6000, `${d.element.id} trop tard : ${d.fin} s`);
         }
       });
 }
@@ -154,6 +154,7 @@ test("les phrases sont correctes", () => {
   assert.equal(nomGare("Les Mureaux"), "Gare des Mureaux");
   assert.equal(phrase({ type: "gare", nom: "Caen", texte: "" }, 21), "Gare de Caen, dans 20 secondes.");
   assert.equal(phrase({ type: "nature", cote: "G", texte: "la mer." }, 19), "À gauche, dans 20 secondes : la mer.");
+  assert.equal(phrase({ type: "nature", cote: "2", repere: false, texte: "vous traversez le Bessin." }, 21), "Vous traversez le Bessin.");
   assert.equal(phrase({ type: "nature", cote: "2", texte: "la mer." }, 3), "Maintenant : la mer.");
 });
 

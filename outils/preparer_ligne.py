@@ -251,7 +251,9 @@ def main():
             limite = {"nature": math.inf, "industrie": 1000}.get(e["type"], 500)
             if distance > limite and e["hauteur"] < 0.02 * distance:
                 print(f"  à retirer, trop petit à cette distance : {e['id']} ({e['hauteur']} m à {distance:.0f} m)")
-        elements.append({"id": e["id"], "type": e["type"], "nom": e["nom"], "m": round(m), "cote": cote,
+        # Une région se traverse : ni « dans 20 secondes », ni « maintenant ».
+        etendu = {"repere": False} if e.get("etendu") else {}
+        elements.append({"id": e["id"], "type": e["type"], "nom": e["nom"], **etendu, "m": round(m), "cote": cote,
                          "distance": round(distance, -1), "texte": e["texte"], "source": e["source"]})
     complements = RACINE / "lignes" / contenu["id"] / "complements.json"
     if complements.exists():  # écrit par completer_ligne.py

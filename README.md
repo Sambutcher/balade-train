@@ -25,6 +25,7 @@ Lignes : Paris – Cherbourg, Nantes – Paris, Paris – Lyon et Lyon – Greno
 
 1. Modifier `contenu.json`. Le côté et le moment sont calculés à partir des coordonnées. `"cote": "2"` désigne ce qui se
    traverse (rivière, tunnel, région) et s'annonce des deux côtés.
+   `"etendu": true` désigne une région que l'on traverse : l'appli dit « Vous traversez… », sans délai ni « maintenant ».
    `"vue": [lat, lon]` indique, pour un élément lointain, l'endroit de la voie d'où l'annoncer.
 2. Lancer `python outils/completer_ligne.py paris-cherbourg`, puis `python outils/preparer_ligne.py paris-cherbourg` (dépendances en tête du script). Il signale ce que le relief cache
    et ce qui est trop petit à cette distance. Un élément lointain doit dire quoi chercher (forme, position).
