@@ -2,14 +2,123 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Balade audio en train</title>
-    <style>
-      body { max-width: 34rem; margin: 3rem auto; padding: 0 1.25rem; font: 1.1rem/1.5 system-ui, sans-serif; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Balade en train</title>
+    <meta name="description" content="Le paysage du train, raconté à voix haute au bon moment, même sans réseau." />
+    <meta name="theme-color" content="#f4f6f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1c1f" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="Balade" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="appli/icone-192.png" />
+    <link rel="icon" href="appli/icone-192.png" />
+    <link rel="stylesheet" href="appli/style.css" />
   </head>
   <body>
-    <h1>Balade audio en train</h1>
-    <p>Le projet est en construction. <a href="essai/">Ouvrir la page d'essai GPS et voix</a>.</p>
+    <main id="accueil">
+      <header>
+        <h1>Balade en train</h1>
+        <p>Le paysage raconté au bon moment, même sans réseau.</p>
+      </header>
+
+      <p id="installer" class="encart" hidden></p>
+      <button id="reprendre" class="principal" hidden></button>
+
+      <section>
+        <h2 id="t-ligne">Ton trajet</h2>
+        <select id="ligne" aria-labelledby="t-ligne"></select>
+        <div id="sens" class="choix" role="radiogroup" aria-label="Sens du trajet"></div>
+      </section>
+
+      <section>
+        <h2 id="t-cote">Ta fenêtre</h2>
+        <p class="aide">De quel côté est-elle quand tu regardes vers l'avant du train ?</p>
+        <div id="cote" class="wagon" role="radiogroup" aria-labelledby="t-cote">
+          <label><input type="radio" name="cote" value="G" /><span>Gauche</span></label>
+          <span class="couloir" aria-hidden="true"><svg viewBox="0 0 24 60" width="24" height="60"><path d="M12 56V6M4 15l8-9 8 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>avant</span>
+          <label><input type="radio" name="cote" value="D" /><span>Droite</span></label>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button id="partir" class="principal" disabled>Partir</button>
+        <p id="pret" class="aide" role="status">Préparation du mode sans réseau…</p>
+      </div>
+
+      <details>
+        <summary>Essayer chez moi</summary>
+        <p class="aide">Un train simulé roule depuis la gare choisie. Les passages sans annonce sont sautés.</p>
+        <label for="gare-depart">Au départ de</label>
+        <select id="gare-depart"></select>
+        <button id="essayer" class="second" disabled>Lancer le trajet simulé</button>
+      </details>
+
+      <details>
+        <summary>Annonces et voix</summary>
+        <div id="themes" class="cases"></div>
+        <label for="voix">Voix</label>
+        <select id="voix"></select>
+        <button id="ecouter" class="second">Écouter la voix</button>
+      </details>
+
+      <details>
+        <summary>Conseils pour le trajet</summary>
+        <ul>
+          <li>Touche « Partir » quelques minutes avant le départ, près de la fenêtre : le GPS met parfois plusieurs minutes à se caler.</li>
+          <li>Garde l'appli affichée. Si tu la quittes ou verrouilles l'écran, les annonces s'arrêtent.</li>
+          <li>Monte le son et coupe le mode silencieux.</li>
+          <li>Le mode avion convient, si la localisation reste activée.</li>
+        </ul>
+      </details>
+
+      <footer>
+        Ta position reste dans ton téléphone. Voies : © contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+        (ODbL), par <a href="https://docs.overturemaps.org/attribution/">Overture Maps</a>. Gares :
+        <a href="https://github.com/trainline-eu/stations">trainline-eu/stations</a> (ODbL). Textes d'après Wikipédia et les sources
+        citées dans le <a href="https://github.com/Sambutcher/balade-train">projet</a>. <a href="essai/">Page d'essai du GPS</a>.
+      </footer>
+    </main>
+
+    <main id="trajet" hidden>
+      <header class="barre">
+        <p id="trajet-nom"></p>
+        <p id="gps" role="status"></p>
+      </header>
+
+      <p id="alerte" class="encart" role="alert" hidden></p>
+      <button id="inverser" class="second" hidden>Inverser le sens du trajet</button>
+
+      <section id="annonce" class="annonce">
+        <p id="annonce-lieu"></p>
+        <h2 id="annonce-nom"></h2>
+        <p id="annonce-texte"></p>
+      </section>
+      <div id="avis" class="trio" hidden>
+        <button data-avis="vu" class="second">Vu</button>
+        <button data-avis="pas vu" class="second">Pas vu</button>
+        <button data-avis="erreur" class="second">Erreur</button>
+      </div>
+
+      <section>
+        <h2>À venir</h2>
+        <ol id="voie" class="voie"></ol>
+      </section>
+
+      <div class="trio">
+        <button id="repeter" class="second" disabled>Répéter</button>
+        <button id="changer" class="second">Changer de côté</button>
+        <button id="terminer" class="second">Terminer</button>
+      </div>
+    </main>
+
+    <main id="bilan" hidden>
+      <h1>Trajet terminé</h1>
+      <p id="bilan-texte"></p>
+      <ul id="bilan-liste"></ul>
+      <button id="envoyer" class="principal">Envoyer mes remarques</button>
+      <p id="envoi" class="aide" role="status">Le fichier contient les annonces et tes avis, sans tes positions GPS.</p>
+      <button id="retour" class="second">Revenir à l'accueil</button>
+    </main>
+
+    <script type="module" src="appli/app.js"></script>
   </body>
 </html>
