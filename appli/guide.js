@@ -10,6 +10,7 @@ const SILENCE_MAX_S = 20; // durée pendant laquelle on prolonge la dernière po
 const VITESSE_MIN = 3; // m/s : en dessous, le train est considéré à l'arrêt
 
 const AVANCE_S = 20; // une annonce commence au moins 20 s avant l'élément
+const AVANCE_ETENDU_S = 2; // sauf une région ou une commune, dite quand on y entre
 const AVANCE_MAX_S = 60; // et au plus 60 s, quand plusieurs éléments se suivent
 const RETARD_MAX_S = 2; // un élément dépassé depuis plus longtemps n'est plus annoncé
 const REPERE_AVANCE_S = 1; // « maintenant » part 1 s avant le passage, le temps que la voix commence
@@ -151,6 +152,7 @@ function delai(s) {
 
 /** Phrase dite, selon le temps qui reste au moment où la voix commence. */
 export function phrase(e, secondes) {
+  if (e.repere === false) return e.texte[0].toUpperCase() + e.texte.slice(1);
   const quand = secondes == null ? "" : delai(secondes);
   if (e.type === "gare") {
     const debut = quand ? `${nomGare(e.nom)}, ${quand}.` : `${nomGare(e.nom)}.`;
@@ -191,7 +193,8 @@ export function creerAnnonceur(elements, dites = new Set(), { reperes = true } =
     let limite = Infinity;
     for (const e of [...proches].reverse()) {
       const s = (e.p - p) / v;
-      limite = Math.max(s - AVANCE_MAX_S, Math.min(s - AVANCE_S, limite - dureeVoix(phrase(e, s))));
+      const avance = e.repere === false ? AVANCE_ETENDU_S : AVANCE_S;
+      limite = Math.max(s - AVANCE_MAX_S, Math.min(s - avance, limite - dureeVoix(phrase(e, s))));
     }
     if (limite > 0) return null;
     const e = proches[0];
@@ -202,7 +205,7 @@ export function creerAnnonceur(elements, dites = new Set(), { reperes = true } =
     if (repere < dureeVoix(texte) && s - repere - 2 > dureeVoix(texte)) return null;
     dites.add(e.id);
     derniere = e;
-    if (reperes && s > dureeVoix(texte) + 1) attendus = [...attendus, e].sort((a, b) => a.p - b.p);
+    if (reperes && e.repere !== false && s > dureeVoix(texte) + 1) attendus = [...attendus, e].sort((a, b) => a.p - b.p);
     return { element: e, texte };
   }
 
