@@ -9,6 +9,8 @@ Lignes : Paris – Cherbourg, Nantes – Paris, Paris – Lyon et Lyon – Greno
 
 - `index.html`, `appli/` : l'appli. `guide.js` contient les calculs (suivi du train, choix des annonces), sans accès au téléphone.
 - `lignes/<ligne>/contenu.json` : gares, textes et coordonnées, rédigés à la main avec leur source.
+- `lignes/<ligne>/complements.json` : annonces simples (villages, rivières, routes) écrites par `outils/completer_ligne.py` pour
+  qu'il y en ait au moins une par minute de chaque côté. Relancer ce script après avoir modifié `contenu.json`.
 - `lignes/<ligne>/ligne.json` : fichier produit par `outils/preparer_ligne.py`, à ne pas modifier à la main.
 - `sw.js` : liste des fichiers gardés dans le téléphone.
 - `essai/` : ancienne page d'essai du GPS, de la voix et de l'écran.
@@ -24,7 +26,7 @@ Lignes : Paris – Cherbourg, Nantes – Paris, Paris – Lyon et Lyon – Greno
 1. Modifier `contenu.json`. Le côté et le moment sont calculés à partir des coordonnées. `"cote": "2"` désigne ce qui se
    traverse (rivière, tunnel, région) et s'annonce des deux côtés.
    `"vue": [lat, lon]` indique, pour un élément lointain, l'endroit de la voie d'où l'annoncer.
-2. Lancer `python outils/preparer_ligne.py paris-cherbourg` (dépendances en tête du script). Il signale ce que le relief cache
+2. Lancer `python outils/completer_ligne.py paris-cherbourg`, puis `python outils/preparer_ligne.py paris-cherbourg` (dépendances en tête du script). Il signale ce que le relief cache
    et ce qui est trop petit à cette distance. Un élément lointain doit dire quoi chercher (forme, position).
    Les arbres et les bâtiments ne sont pas pris en compte : seuls les essais en train les révèlent.
 3. Lancer `node outils/version.mjs`, puis les tests.

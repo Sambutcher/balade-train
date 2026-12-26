@@ -51,15 +51,18 @@ def en_degres(x, y):
 # --- Voies ferrées ---
 
 
+def stockage():
+    options = {}
+    if os.environ.get("HTTPS_PROXY"):
+        options["proxy_options"] = os.environ["HTTPS_PROXY"]
+    if os.environ.get("SSL_CERT_FILE"):
+        options["tls_ca_file_path"] = os.environ["SSL_CERT_FILE"]
+    return fs.S3FileSystem(anonymous=True, region="us-west-2", **options)
+
+
 def charger_voies():
     fichier = CACHE / f"voies-{contenu['id']}-{VERSION_OVERTURE}.parquet"
     if not fichier.exists():
-        options = {}
-        if os.environ.get("HTTPS_PROXY"):
-            options["proxy_options"] = os.environ["HTTPS_PROXY"]
-        if os.environ.get("SSL_CERT_FILE"):
-            options["tls_ca_file_path"] = os.environ["SSL_CERT_FILE"]
-        s3 = fs.S3FileSystem(anonymous=True, region="us-west-2", **options)
         base = f"overturemaps-us-west-2/release/{VERSION_OVERTURE}/theme=transportation/type=segment/"
         f = ds.field
         filtre = (
@@ -67,7 +70,7 @@ def charger_voies():
             & (f("bbox", "ymin") < nord) & (f("bbox", "ymax") > sud)
             & (f("subtype") == "rail") & (f("class") == "standard_gauge")
         )
-        table = ds.dataset(base, filesystem=s3, format="parquet").to_table(
+        table = ds.dataset(base, filesystem=stockage(), format="parquet").to_table(
             filter=filtre, columns=["names", "connectors", "rail_flags", "geometry"]
         )
         pq.write_table(table, fichier)
@@ -201,34 +204,39 @@ def se_voit(depuis, cible, hauteur):
     return True
 
 
-def main():
-    ligne, tunnels = tracer(*construire_reseau(charger_voies()))
-    print(f"{ligne.length / 1000:.1f} km, {len(tunnels)} tunnels")
+def placer(ligne, tunnels, e):
+    """Où annoncer un élément rédigé : mètres depuis le départ, côté, distance à la voie."""
+    if e.get("cote") == "2":  # rivière franchie, tunnel, région : annoncé des deux côtés
+        return ligne.project(Point(en_metres(e["lon"], e["lat"]))), "2", 0
 
     def sous_terre(m):
         return any(d - 5 <= m <= f + 5 for d, f in tunnels)
 
-    def situer(e):
-        cible = en_metres(e["lon"], e["lat"])
-        m = ligne.project(Point(cible))
-        a, b = ligne.interpolate(max(0, m - 60)), ligne.interpolate(min(ligne.length, m + 60))
-        vectoriel = (b.x - a.x) * (cible[1] - a.y) - (b.y - a.y) * (cible[0] - a.x)
-        reperes = np.arange(max(0, m - PORTEE_VUE_M), min(ligne.length, m + PORTEE_VUE_M) + 1, PAS_VUE_M)
-        vus = [
-            float(r) for r in reperes
-            if not sous_terre(r) and se_voit(ligne.interpolate(r).coords[0], cible, e["hauteur"])
-        ]
-        if "vue" not in e and len(vus) < len(reperes) * 0.4:
-            print(f"  à vérifier, peu visible : {e['id']} ({len(vus)}/{len(reperes)})")
-        if "vue" in e:  # élément lointain, vu d'ailleurs que du point le plus proche : [lat, lon] sur la voie
-            m = ligne.project(Point(en_metres(*e["vue"][::-1])))
-            if not se_voit(ligne.interpolate(m).coords[0], cible, e["hauteur"]):
-                print(f"  à vérifier, caché depuis le point de vue indiqué : {e['id']}")
-            return m, "G" if vectoriel > 0 else "D", ligne.distance(Point(cible))
-        # Le meilleur point de vue est l'endroit visible le plus proche.
-        meilleur = min(vus, key=lambda r: abs(r - m)) if vus else m
-        m = m if abs(meilleur - m) <= PAS_VUE_M else meilleur
+    cible = en_metres(e["lon"], e["lat"])
+    m = ligne.project(Point(cible))
+    a, b = ligne.interpolate(max(0, m - 60)), ligne.interpolate(min(ligne.length, m + 60))
+    vectoriel = (b.x - a.x) * (cible[1] - a.y) - (b.y - a.y) * (cible[0] - a.x)
+    reperes = np.arange(max(0, m - PORTEE_VUE_M), min(ligne.length, m + PORTEE_VUE_M) + 1, PAS_VUE_M)
+    vus = [
+        float(r) for r in reperes
+        if not sous_terre(r) and se_voit(ligne.interpolate(r).coords[0], cible, e["hauteur"])
+    ]
+    if "vue" not in e and len(vus) < len(reperes) * 0.4:
+        print(f"  à vérifier, peu visible : {e['id']} ({len(vus)}/{len(reperes)})")
+    if "vue" in e:  # élément lointain, vu d'ailleurs que du point le plus proche : [lat, lon] sur la voie
+        m = ligne.project(Point(en_metres(*e["vue"][::-1])))
+        if not se_voit(ligne.interpolate(m).coords[0], cible, e["hauteur"]):
+            print(f"  à vérifier, caché depuis le point de vue indiqué : {e['id']}")
         return m, "G" if vectoriel > 0 else "D", ligne.distance(Point(cible))
+    # Le meilleur point de vue est l'endroit visible le plus proche.
+    meilleur = min(vus, key=lambda r: abs(r - m)) if vus else m
+    m = m if abs(meilleur - m) <= PAS_VUE_M else meilleur
+    return m, "G" if vectoriel > 0 else "D", ligne.distance(Point(cible))
+
+
+def main():
+    ligne, tunnels = tracer(*construire_reseau(charger_voies()))
+    print(f"{ligne.length / 1000:.1f} km, {len(tunnels)} tunnels")
 
     elements = []
     for g in contenu["gares"]:
@@ -236,15 +244,19 @@ def main():
         elements.append({"id": "gare-" + g["nom"].lower().replace(" ", "-"), "type": "gare", "nom": g["nom"],
                          "m": round(m), "cote": "2", "texte": g.get("texte", "")})
     for e in contenu["elements"]:
-        if e.get("cote") == "2":  # rivière franchie, tunnel, région : annoncé des deux côtés
-            m, cote, distance = ligne.project(Point(en_metres(e["lon"], e["lat"]))), "2", 0
-        else:
-            m, cote, distance = situer(e)
+        m, cote, distance = placer(ligne, tunnels, e)
+        if cote != "2":
             # Essai du 26 décembre 2026 : l'abbaye d'Ardenne, 25 m de haut à 1 570 m, était introuvable.
-            if e["type"] != "nature" and distance > 1000 and e["hauteur"] < 0.02 * distance:
+            # Le cimetière britannique de Bayeux, au ras du sol à 720 m, n'a pas été vu. Une usine, très large, l'est de plus loin.
+            limite = {"nature": math.inf, "industrie": 1000}.get(e["type"], 500)
+            if distance > limite and e["hauteur"] < 0.02 * distance:
                 print(f"  à retirer, trop petit à cette distance : {e['id']} ({e['hauteur']} m à {distance:.0f} m)")
         elements.append({"id": e["id"], "type": e["type"], "nom": e["nom"], "m": round(m), "cote": cote,
                          "distance": round(distance, -1), "texte": e["texte"], "source": e["source"]})
+    complements = RACINE / "lignes" / contenu["id"] / "complements.json"
+    if complements.exists():  # écrit par completer_ligne.py
+        for e in json.loads(complements.read_text()):
+            elements.append({k: v for k, v in e.items() if k not in ("lat", "lon")})
     elements.sort(key=lambda e: e["m"])
 
     simple = ligne.simplify(3)

@@ -151,6 +151,7 @@ function delai(s) {
 
 /** Phrase dite, selon le temps qui reste au moment où la voix commence. */
 export function phrase(e, secondes) {
+  if (e.repere === false) return e.texte[0].toUpperCase() + e.texte.slice(1);
   const quand = secondes == null ? "" : delai(secondes);
   if (e.type === "gare") {
     const debut = quand ? `${nomGare(e.nom)}, ${quand}.` : `${nomGare(e.nom)}.`;
@@ -202,7 +203,7 @@ export function creerAnnonceur(elements, dites = new Set(), { reperes = true } =
     if (repere < dureeVoix(texte) && s - repere - 2 > dureeVoix(texte)) return null;
     dites.add(e.id);
     derniere = e;
-    if (reperes && s > dureeVoix(texte) + 1) attendus = [...attendus, e].sort((a, b) => a.p - b.p);
+    if (reperes && e.repere !== false && s > dureeVoix(texte) + 1) attendus = [...attendus, e].sort((a, b) => a.p - b.p);
     return { element: e, texte };
   }
 

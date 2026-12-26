@@ -39,6 +39,16 @@ function rouler(ligne, sens, cote, v, { bruit = 0 } = {}) {
 for (const { id, vitesse } of index) {
   const ligne = lire(`lignes/${id}/ligne.json`);
 
+  for (const cote of ["G", "D"])
+    test(`${id} ${cote} : au moins une annonce par minute, hors tunnels`, () => {
+      const reperes = [0, ...programme(ligne, "aller", cote).map((e) => e.p), ligne.longueur];
+      const silences = reperes
+        .slice(1)
+        .map((p, i) => [reperes[i], p])
+        .filter(([a, b]) => (b - a - ligne.tunnels.reduce((t, [d, f]) => t + Math.max(0, Math.min(f, b) - Math.max(d, a)), 0)) / (vitesse / 3.6) > 61);
+      assert.deepEqual(silences, []);
+    });
+
   test(`${id} : données cohérentes`, () => {
     ligne.trace.forEach((pt, i) => i && assert.ok(pt[2] > ligne.trace[i - 1][2], `tracé ${i}`));
     assert.equal(new Set(ligne.elements.map((e) => e.id)).size, ligne.elements.length);
@@ -56,7 +66,8 @@ for (const { id, vitesse } of index) {
         const manques = elements.filter((e) => !dites.some((d) => d.element.id === e.id)).map((e) => e.id);
         assert.deepEqual(manques, []);
         assert.equal(new Set(dites.map((d) => d.element.id)).size, dites.length);
-        assert.ok(reperes.length > dites.length * 0.6, `« maintenant » : ${reperes.length} sur ${dites.length}`);
+        const attendus = dites.filter((d) => d.element.repere !== false && d.avance > 12).length;
+        assert.ok(reperes.length > attendus * 0.8, `« maintenant » : ${reperes.length} sur ${attendus}`);
         for (const r of reperes) assert.ok(r.ecart > -3 && r.ecart < 5, `« maintenant » décalé : ${r.id} ${r.ecart} s`);
         for (const d of dites) {
           assert.ok(d.avance <= 62, `${d.element.id} trop tôt : ${d.avance} s`);

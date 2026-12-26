@@ -12,6 +12,7 @@ const THEMES = {
   nature: "Nature",
   histoire: "Histoire",
   ligne: "Tunnels",
+  lieu: "Villages et routes",
 };
 const LIEUX = { G: "à gauche", D: "à droite", 2: "sur la ligne" };
 const COTES = { G: "Côté gauche", D: "Côté droit" };
@@ -21,6 +22,10 @@ let ligne = null; // données de la ligne choisie
 let trajet = null; // voyage en cours
 let verrou = null;
 let choix = { ligne: null, sens: "aller", cote: null, themes: Object.keys(THEMES), reperes: true, ...lire(CLE_CHOIX) };
+// Un thème ajouté depuis la dernière visite est activé.
+const themesConnus = choix.themesConnus ?? ["gare", "patrimoine", "industrie", "nature", "histoire", "ligne"];
+choix.themes = Object.keys(THEMES).filter((t) => choix.themes.includes(t) || !themesConnus.includes(t));
+choix.themesConnus = Object.keys(THEMES);
 
 function lire(cle) {
   try {
@@ -200,7 +205,7 @@ function annoncer({ element: e, texte }) {
   sauver();
   $("annonce").dataset.cote = e.cote;
   $("annonce-lieu").textContent = { G: "À gauche", D: "À droite", 2: "Des deux côtés" }[e.cote];
-  if (e.type === "gare" || e.type === "ligne") $("annonce-lieu").textContent = "Sur la ligne";
+  if (e.type === "gare" || e.type === "ligne" || e.repere === false) $("annonce-lieu").textContent = "Sur la ligne";
   $("annonce-nom").textContent = e.type === "gare" ? nomGare(e.nom) : e.nom;
   const detail = e.type === "gare" ? e.texte : `${e.texte[0].toUpperCase()}${e.texte.slice(1)}`;
   $("annonce-texte").textContent = detail;
