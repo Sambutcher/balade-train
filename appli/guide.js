@@ -12,6 +12,8 @@ const VITESSE_MIN = 3; // m/s : en dessous, le train est considéré à l'arrêt
 const AVANCE_S = 20; // une annonce commence au moins 20 s avant l'élément
 const AVANCE_MAX_S = 60; // et au plus 60 s, quand plusieurs éléments se suivent
 const RETARD_MAX_S = 2; // un élément dépassé depuis plus longtemps n'est plus annoncé
+const REPERE_AVANCE_S = 1; // « maintenant » part 1 s avant le passage, le temps que la voix commence
+const REPERE_RETARD_S = 3; // plus tard, il tromperait
 const CARACTERES_PAR_S = 14; // débit de la voix, pour prévoir la durée d'une annonce
 const RAYON_GARE_M = 400;
 
@@ -162,12 +164,21 @@ export function phrase(e, secondes) {
 export const dureeVoix = (texte) => 1 + texte.length / CARACTERES_PAR_S;
 
 /** Choisit quoi dire et quand. `dites` contient les identifiants déjà annoncés. */
-export function creerAnnonceur(elements, dites = new Set()) {
+export function creerAnnonceur(elements, dites = new Set(), { reperes = true } = {}) {
+  let derniere = null;
+  let attendus = []; // annoncés d'avance : « maintenant » reste à dire à leur passage
   const restants = (p, v) => elements.filter((e) => !dites.has(e.id) && e.p >= p - v * RETARD_MAX_S);
 
   /** À appeler chaque seconde quand la voix est libre : l'élément à dire maintenant, ou null. */
   function suivant({ etat, p, v }) {
     if (etat !== "ok") return null;
+    attendus = attendus.filter((e) => e.p >= p - Math.max(v, 1) * REPERE_RETARD_S);
+    if (attendus.length && attendus[0].p - p <= v * REPERE_AVANCE_S) {
+      const e = attendus.shift();
+      // Si une autre annonce est passée entre-temps, « maintenant » seul serait ambigu.
+      const nom = e.type === "gare" ? nomGare(e.nom) : e.nom;
+      return { element: e, repere: true, texte: e === derniere ? "Maintenant." : `Maintenant : ${nom}.` };
+    }
     if (v < VITESSE_MIN) {
       const gare = elements.find((e) => e.type === "gare" && !dites.has(e.id) && Math.abs(e.p - p) <= RAYON_GARE_M);
       if (!gare) return null;
@@ -184,8 +195,15 @@ export function creerAnnonceur(elements, dites = new Set()) {
     }
     if (limite > 0) return null;
     const e = proches[0];
+    const s = (e.p - p) / v;
+    const texte = phrase(e, s);
+    // Ne pas couvrir un « maintenant » tout proche, si l'annonce peut attendre.
+    const repere = attendus.length ? (attendus[0].p - p) / v : Infinity;
+    if (repere < dureeVoix(texte) && s - repere - 2 > dureeVoix(texte)) return null;
     dites.add(e.id);
-    return { element: e, texte: phrase(e, (e.p - p) / v) };
+    derniere = e;
+    if (reperes && s > dureeVoix(texte) + 1) attendus = [...attendus, e].sort((a, b) => a.p - b.p);
+    return { element: e, texte };
   }
 
   /** Les n prochains éléments, pour l'affichage. */

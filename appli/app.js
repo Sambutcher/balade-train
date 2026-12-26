@@ -13,13 +13,14 @@ const THEMES = {
   histoire: "Histoire",
   ligne: "Tunnels",
 };
+const LIEUX = { G: "à gauche", D: "à droite", 2: "sur la ligne" };
 const COTES = { G: "Côté gauche", D: "Côté droit" };
 
 let lignes = [];
 let ligne = null; // données de la ligne choisie
 let trajet = null; // voyage en cours
 let verrou = null;
-let choix = { ligne: null, sens: "aller", cote: null, themes: Object.keys(THEMES), ...lire(CLE_CHOIX) };
+let choix = { ligne: null, sens: "aller", cote: null, themes: Object.keys(THEMES), reperes: true, ...lire(CLE_CHOIX) };
 
 function lire(cle) {
   try {
@@ -163,7 +164,7 @@ function demarrer({ reprise = null, simulation = null } = {}) {
 /** (Re)crée le suivi et le programme après un changement de sens ou de côté. */
 function preparer({ garderSuivi = false } = {}) {
   const dites = new Set(trajet.journal.map((a) => a.id));
-  trajet.annonceur = creerAnnonceur(programme(ligne, trajet.sens, trajet.cote, choix.themes), dites);
+  trajet.annonceur = creerAnnonceur(programme(ligne, trajet.sens, trajet.cote, choix.themes), dites, { reperes: choix.reperes });
   if (!garderSuivi) trajet.suivi = creerSuivi(ligne, trajet.sens);
   trajet.affiche = null;
   sauver();
@@ -179,9 +180,18 @@ function avancer() {
   const ou = trajet.suivi.estimer(trajet.source.maintenant());
   if (!voix.parle()) {
     const annonce = trajet.annonceur.suivant(ou);
-    if (annonce) annoncer(annonce);
+    if (annonce) (annonce.repere ? signalerPassage : annoncer)(annonce);
   }
   afficher(ou);
+}
+
+/** « Maintenant » : l'élément annoncé est à la hauteur du train. */
+function signalerPassage({ element: e, texte }) {
+  voix.dire(texte);
+  const annonce = trajet.journal.find((a) => a.id === e.id);
+  if (annonce) annonce.passage = Date.now();
+  sauver();
+  if (annonce && annonce === trajet.journal.at(-1)) $("annonce-lieu").textContent = `Maintenant, ${LIEUX[e.cote]}`;
 }
 
 function annoncer({ element: e, texte }) {
@@ -283,7 +293,7 @@ function bilan({ sens, cote, debut, simule, journal }) {
     `Balade en train : ${extremites(ligne, sens).join(" → ")}, ${COTES[cote].toLowerCase()}${simule ? " (TRAJET SIMULÉ)" : ""}`,
     `Début : ${new Date(debut).toLocaleString("fr-FR")}`,
     "",
-    ...journal.map((a) => `${new Date(a.t).toLocaleTimeString("fr-FR")}  [${a.avis ?? "sans avis"}]  ${a.id} : ${a.texte}`),
+    ...journal.map((a) => `${new Date(a.t).toLocaleTimeString("fr-FR")}  [${a.avis ?? "sans avis"}]  ${a.id} : ${a.texte}${a.passage ? ` (« maintenant » à ${new Date(a.passage).toLocaleTimeString("fr-FR")})` : ""}`),
     "",
   ].join("\n");
   // Prêt d'avance : le partage doit suivre immédiatement le toucher.
@@ -385,6 +395,8 @@ proposerInstallation();
 preparerHorsLigne();
 listerThemes();
 listerVoix();
+$("reperes").checked = choix.reperes;
+$("reperes").onchange = () => noterChoix({ reperes: $("reperes").checked });
 voix.quandVoixChangent(listerVoix);
 navigator.storage?.persist?.();
 
