@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Balade en train, essai</title>
+    <meta name="theme-color" content="#12424a" />
+    <meta name="apple-mobile-web-app-title" content="Balade essai" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icone-192.png" />
+    <link rel="icon" href="icone-192.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Essai en train</h1>
+      <p>GPS, voix et écran, de Paris à Cherbourg</p>
+    </header>
+
+    <main id="accueil">
+      <p id="installer" class="encart" hidden></p>
+
+      <section>
+        <h2>Avant de partir</h2>
+        <ul class="etats">
+          <li><span>Page gardée dans le téléphone</span><strong id="etat-cache">vérification…</strong></li>
+          <li><span>Voix française</span><strong id="etat-voix">vérification…</strong></li>
+          <li><span>Écran gardé allumé</span><strong id="etat-ecran">vérification…</strong></li>
+        </ul>
+        <label for="voix">Voix des annonces</label>
+        <select id="voix"></select>
+        <button id="tester-voix" class="second">Écouter la voix</button>
+        <button id="simuler" class="second">Essayer un trajet simulé (1 min)</button>
+      </section>
+
+      <button id="demarrer" class="principal">Démarrer l'essai</button>
+
+      <section>
+        <h2>Pendant le trajet</h2>
+        <ol>
+          <li>Monte le son et coupe le mode silencieux du téléphone.</li>
+          <li>Démarre l'essai avant le départ et garde le téléphone près de la fenêtre.</li>
+          <li>Passe en mode avion, ferme complètement l'appli, rouvre-la, puis touche « Reprendre ».</li>
+          <li>Une fois, verrouille l'écran 3 minutes, puis déverrouille-le.</li>
+          <li>À l'arrivée, termine l'essai et envoie le fichier des mesures.</li>
+        </ol>
+      </section>
+
+      <section id="bloc-essais" hidden>
+        <h2>Mes essais</h2>
+        <ul id="essais"></ul>
+      </section>
+
+      <footer>
+        Les mesures, dont ta position, restent dans ton téléphone tant que tu n'envoies pas le fichier. Gares :
+        <a href="https://github.com/trainline-eu/stations">trainline-eu/stations</a>, licence ODbL.
+      </footer>
+    </main>
+
+    <main id="trajet" hidden>
+      <section class="tableau" aria-live="off">
+        <p id="gare-titre">Gare la plus proche</p>
+        <p id="gare-nom">Recherche du GPS…</p>
+        <p id="gare-distance">&nbsp;</p>
+      </section>
+      <p id="alerte" class="encart" role="status" hidden></p>
+      <ul class="etats">
+        <li><span>Dernière position</span><strong id="m-age">aucune</strong></li>
+        <li><span>Précision</span><strong id="m-precision">–</strong></li>
+        <li><span>Vitesse</span><strong id="m-vitesse">–</strong></li>
+        <li><span>Réseau</span><strong id="m-reseau">–</strong></li>
+        <li><span>Écran</span><strong id="m-ecran">–</strong></li>
+        <li><span>Positions reçues</span><strong id="m-nombre">0</strong></li>
+      </ul>
+      <section id="avis" hidden>
+        <p id="avis-texte"></p>
+        <div class="paire">
+          <button id="avis-oui" class="second">Entendu</button>
+          <button id="avis-non" class="second">Pas entendu</button>
+        </div>
+      </section>
+      <button id="parler" class="second">Faire parler maintenant</button>
+      <button id="terminer" class="principal">Terminer l'essai</button>
+    </main>
+
+    <main id="bilan" hidden>
+      <h2 id="bilan-titre">Bilan de l'essai</h2>
+      <dl id="bilan-lignes"></dl>
+      <button id="envoyer" class="principal">Envoyer le fichier des mesures</button>
+      <p id="envoi-etat" role="status"></p>
+      <button id="retour" class="second">Revenir à l'accueil</button>
+      <button id="supprimer" class="discret">Supprimer cet essai</button>
+    </main>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
