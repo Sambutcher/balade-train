@@ -4,8 +4,14 @@ export const DELAI_ANNONCE_S = 25; // on annonce une gare 25 s avant de l'attein
 export const RAYON_GARE_M = 500; // ou dès qu'on en est à moins de 500 m
 // Avant que le GPS soit prêt, le téléphone donne des positions estimées à partir du réseau,
 // fausses de plusieurs centaines de mètres : elles ne doivent rien annoncer.
-export const PRECISION_MAX_M = 100;
+const PRECISION_MAX_M = 100;
+const AGE_MAX_S = 5; // un iPhone livre parfois d'abord une position gardée en mémoire
 const TROU_S = 30; // un silence du GPS plus long que cela est signalé
+
+// Une position ne sert aux annonces que si elle est précise et vient d'être mesurée.
+export const estPrecise = (pos) => pos.precision <= PRECISION_MAX_M;
+export const estRecente = (pos) => pos.tGps == null || pos.t - pos.tGps <= AGE_MAX_S * 1000;
+export const estFiable = (pos) => estPrecise(pos) && estRecente(pos);
 
 export function distance(a, b) {
   const rad = Math.PI / 180;
@@ -36,7 +42,7 @@ export function creerAnnonceur(gares, dejaDites = []) {
   const dites = new Set(dejaDites);
   let precedente = null;
   return function avancer(pos) {
-    if (pos.precision > PRECISION_MAX_M) return [];
+    if (!estFiable(pos)) return [];
     const v = vitesse(pos, precedente);
     const annonces = [];
     for (const gare of gares) {
@@ -101,7 +107,7 @@ export function resumer(journal) {
       trous.push({ t: gps[i - 1].t, s: Math.round(s), cache });
     }
   }
-  const premierePrecise = gps.find((e) => e.precision <= PRECISION_MAX_M);
+  const premierePrecise = gps.find(estFiable);
   // Le temps utile repart de zéro quand la page revient à l'écran.
   const affichee = Math.max(debut, ...cachees.filter((p) => p.fin <= premierePrecise?.t).map((p) => p.fin));
   const demandes = trie.filter((e) => e.type === "voix-demande");
@@ -140,7 +146,7 @@ export function resumer(journal) {
     },
     ecranPerdu: trie.filter((e) => e.type === "ecran-perdu" && e.visible).length,
     ecranRefuse: trie.filter((e) => e.type === "ecran-refuse").length,
-    rouverteHorsLigne: trie.some((e) => e.type === "chargement" && !e.enLigne),
+    rouverteHorsLigne: trie.some((e) => (e.type === "chargement" && !e.enLigne) || e.ouverteEnLigne === false),
     batterie: batterie.length > 1 ? [batterie[0].niveau, batterie.at(-1).niveau] : null,
   };
 }
@@ -194,7 +200,7 @@ export function lignesResume(r) {
   if (v.entendues + v.pasEntendues) lignes.push(["Ton avis", `${v.entendues} entendues, ${v.pasEntendues} pas entendues`]);
   lignes.push(
     ["Écran", r.ecranRefuse ? "le téléphone a refusé de le garder allumé" : r.ecranPerdu ? `extinction possible ${r.ecranPerdu} fois` : "gardé allumé"],
-    ["Page rouverte sans réseau", r.rouverteHorsLigne ? "oui" : "pas constaté"],
+    ["Page ouverte sans réseau", r.rouverteHorsLigne ? "oui" : "pas constaté"],
   );
   if (r.batterie) lignes.push(["Batterie", `de ${r.batterie[0]} % à ${r.batterie[1]} %`]);
   return lignes;

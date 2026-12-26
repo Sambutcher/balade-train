@@ -1,8 +1,9 @@
 import { GARES } from "./gares.js";
-import { creerAnnonceur, distance, fichierTexte, garePlusProche, lignesResume, PRECISION_MAX_M, resumer, vitesse } from "./logique.js";
+import { creerAnnonceur, distance, fichierTexte, garePlusProche, lignesResume, estFiable, resumer, vitesse } from "./logique.js";
 import { ajouterMesure, enregistrerSession, lireMesures, listerSessions, supprimerSession } from "./journal.js";
 
 const $ = (id) => document.getElementById(id);
+const OUVERTE_EN_LIGNE = navigator.onLine;
 const CLE_EN_COURS = "essai-en-cours";
 let session = null; // essai en cours
 let annoncer = null;
@@ -147,8 +148,8 @@ function recevoir(pos) {
   $("m-vitesse").textContent = v == null ? "–" : `${Math.round(v * 3.6)} km/h`;
   $("m-nombre").textContent = nombre;
   alerter(
-    pos.precision > PRECISION_MAX_M
-      ? "Position encore approximative : les annonces attendent le GPS. Garde cette page affichée, près de la fenêtre."
+    !estFiable(pos)
+      ? "Position encore approximative ou ancienne : les annonces attendent le GPS. Garde cette page affichée, près de la fenêtre."
       : "",
   );
   for (const a of annoncer(pos)) dire(a.texte, { gare: a.gare, m: a.m });
@@ -222,7 +223,7 @@ async function lancer({ simule = false, reprise = null } = {}) {
   try {
     if (navigator.audioSession) navigator.audioSession.type = "playback";
   } catch {}
-  noter(reprise ? "reprise" : "debut", { simule: session.simule });
+  noter(reprise ? "reprise" : "debut", { simule: session.simule, ouverteEnLigne: OUVERTE_EN_LIGNE });
   dire(reprise ? "L'essai reprend." : "L'essai commence.");
   montrer("trajet");
   etat("m-ecran", "–");

@@ -67,3 +67,11 @@ test("l'attente du GPS précis est comptée depuis le début et depuis le retour
   assert.equal(r.attentePreciseS, 190);
   assert.equal(r.attentePreciseAfficheeS, 90);
 });
+
+test("une position précise mais gardée en mémoire n'annonce rien et n'arrête pas l'attente", () => {
+  const vieille = { type: "gps", t: 60000, tGps: 15000, ...GARES[0], precision: 20, vitesse: 40 };
+  assert.deepEqual(creerAnnonceur(GARES)(vieille), []);
+  const r = resumer([{ type: "debut", t: 57000, ouverteEnLigne: false }, vieille, { ...vieille, t: 97000, tGps: 97000 }]);
+  assert.equal(r.attentePreciseS, 40);
+  assert.equal(r.rouverteHorsLigne, true);
+});
