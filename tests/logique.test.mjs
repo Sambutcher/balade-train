@@ -33,7 +33,7 @@ for (const [nom, gares] of [["aller", GARES], ["retour", [...GARES].reverse()]])
     });
 
 test("une position trop vague ne déclenche rien, une gare déjà dite non plus", () => {
-  const paris = { t: 0, ...GARES[0], precision: 3000, vitesse: 0 };
+  const paris = { t: 0, ...GARES[0], precision: 400, vitesse: 0 };
   assert.deepEqual(creerAnnonceur(GARES)(paris), []);
   assert.deepEqual(creerAnnonceur(GARES, [GARES[0].nom])({ ...paris, precision: 10 }), []);
 });
@@ -54,4 +54,16 @@ test("le bilan distingue coupure du GPS et écran verrouillé", () => {
   assert.equal(r.voix.partiesHorsLigne, 1);
   assert.equal(r.positionsHorsLigne, 2);
   assert.equal(r.rouverteHorsLigne, true);
+});
+
+test("l'attente du GPS précis est comptée depuis le début et depuis le retour sur la page", () => {
+  const r = resumer([
+    { type: "debut", t: 0 },
+    { type: "gps", t: 3000, precision: 3000 },
+    { type: "cache", t: 60000 },
+    { type: "visible", t: 100000 },
+    { type: "gps", t: 190000, precision: 20 },
+  ]);
+  assert.equal(r.attentePreciseS, 190);
+  assert.equal(r.attentePreciseAfficheeS, 90);
 });

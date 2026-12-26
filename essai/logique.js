@@ -2,7 +2,9 @@
 
 export const DELAI_ANNONCE_S = 25; // on annonce une gare 25 s avant de l'atteindre
 export const RAYON_GARE_M = 500; // ou dès qu'on en est à moins de 500 m
-const PRECISION_MAX_M = 1000; // au-delà, la position est trop vague pour annoncer
+// Avant que le GPS soit prêt, le téléphone donne des positions estimées à partir du réseau,
+// fausses de plusieurs centaines de mètres : elles ne doivent rien annoncer.
+export const PRECISION_MAX_M = 100;
 const TROU_S = 30; // un silence du GPS plus long que cela est signalé
 
 export function distance(a, b) {
@@ -99,6 +101,9 @@ export function resumer(journal) {
       trous.push({ t: gps[i - 1].t, s: Math.round(s), cache });
     }
   }
+  const premierePrecise = gps.find((e) => e.precision <= PRECISION_MAX_M);
+  // Le temps utile repart de zéro quand la page revient à l'écran.
+  const affichee = Math.max(debut, ...cachees.filter((p) => p.fin <= premierePrecise?.t).map((p) => p.fin));
   const demandes = trie.filter((e) => e.type === "voix-demande");
   const parId = (type) => new Set(trie.filter((e) => e.type === type).map((e) => e.id));
   const debuts = parId("voix-debut");
@@ -112,6 +117,8 @@ export function resumer(journal) {
     dureeS: Math.round((fin - debut) / 1000),
     positions: gps.length,
     positionsHorsLigne: gps.filter((e) => !e.enLigne).length,
+    attentePreciseS: premierePrecise ? Math.round((premierePrecise.t - debut) / 1000) : null,
+    attentePreciseAfficheeS: premierePrecise ? Math.round((premierePrecise.t - affichee) / 1000) : null,
     intervalleMedianS: quantile(intervalles, 0.5),
     precisionMedianeM: quantile(gps.map((e) => e.precision), 0.5),
     precision90M: quantile(gps.map((e) => e.precision), 0.9),
@@ -155,6 +162,13 @@ export function lignesResume(r) {
     ["Durée", duree(r.dureeS)],
     ["Positions reçues", `${r.positions}, dont ${r.positionsHorsLigne} sans réseau`],
   ];
+  const { attentePreciseS: attente, attentePreciseAfficheeS: affichee } = r;
+  lignes.push([
+    "Première position précise",
+    attente == null
+      ? "jamais obtenue"
+      : `après ${duree(attente)}` + (affichee < attente ? `, dont ${duree(affichee)} depuis le dernier retour sur la page` : ""),
+  ]);
   if (r.positions > 1) {
     lignes.push(
       ["Rythme du GPS", `une position toutes les ${nombre(r.intervalleMedianS)} s`],

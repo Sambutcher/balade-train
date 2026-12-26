@@ -1,6 +1,6 @@
 // Garde la page dans le téléphone pour qu'elle s'ouvre sans réseau.
 // Changer VERSION à chaque modification d'un fichier de ce dossier.
-const VERSION = "essai-1";
+const VERSION = "essai-2";
 const FICHIERS = [
   "./",
   "index.html",

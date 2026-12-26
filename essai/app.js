@@ -1,5 +1,5 @@
 import { GARES } from "./gares.js";
-import { creerAnnonceur, distance, fichierTexte, garePlusProche, lignesResume, resumer, vitesse } from "./logique.js";
+import { creerAnnonceur, distance, fichierTexte, garePlusProche, lignesResume, PRECISION_MAX_M, resumer, vitesse } from "./logique.js";
 import { ajouterMesure, enregistrerSession, lireMesures, listerSessions, supprimerSession } from "./journal.js";
 
 const $ = (id) => document.getElementById(id);
@@ -146,7 +146,11 @@ function recevoir(pos) {
   $("m-precision").textContent = `${Math.round(pos.precision)} m`;
   $("m-vitesse").textContent = v == null ? "–" : `${Math.round(v * 3.6)} km/h`;
   $("m-nombre").textContent = nombre;
-  alerter("");
+  alerter(
+    pos.precision > PRECISION_MAX_M
+      ? "Position encore approximative : les annonces attendent le GPS. Garde cette page affichée, près de la fenêtre."
+      : "",
+  );
   for (const a of annoncer(pos)) dire(a.texte, { gare: a.gare, m: a.m });
   precedente = pos;
 }
