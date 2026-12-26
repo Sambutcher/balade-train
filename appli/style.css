@@ -39,10 +39,11 @@ h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }
 p { margin: 0; }
 header p, .aide, footer { color: var(--doux); }
 .aide { font-size: 0.95rem; }
+#envoi-accueil:empty { display: none; }
 a { color: inherit; }
 label { display: block; margin: 0.9rem 0 0.3rem; }
 
-button, select {
+button, select, textarea {
   width: 100%; min-height: 3rem; padding: 0.6rem 1rem;
   border: 1px solid var(--bleu); border-radius: 0.6rem;
   background: transparent; color: var(--texte); font: inherit;
@@ -51,10 +52,11 @@ button { cursor: pointer; font-weight: 600; }
 button:disabled { opacity: 0.55; cursor: default; }
 .principal { min-height: 3.75rem; background: var(--bleu); color: var(--sur-bleu); font-size: 1.2rem; }
 .second[aria-pressed="true"] { background: var(--bleu); color: var(--sur-bleu); }
-:is(button, select, summary, a):focus-visible, input:focus-visible + span { outline: 3px solid var(--bon); outline-offset: 2px; }
+:is(button, select, textarea, summary, a):focus-visible, input:focus-visible + span { outline: 3px solid var(--bon); outline-offset: 2px; }
 .encart { padding: 0.8rem 1rem; border-radius: 0.6rem; background: var(--alerte); }
 .actions { display: grid; gap: 0.5rem; text-align: center; }
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.duo { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; margin-top: 0.7rem; }
 .trio button { padding: 0.5rem 0.4rem; }
 
 /* Choix par boutons radio */
@@ -103,6 +105,9 @@ footer { border-top: 1px solid var(--trait); padding-top: 1rem; font-size: 0.85r
 .annonce h2 { margin: 0.2rem 0 0.6rem; font-size: 1.75rem; line-height: 1.15; text-wrap: balance; }
 #annonce-lieu { font-weight: 600; }
 #avis { margin-top: -0.75rem; }
+.observation label { margin-top: 0; font-weight: 600; }
+.observation textarea { display: block; resize: vertical; }
+.observation .aide:not(:empty) { margin-top: 0.4rem; }
 
 /* La voie, l'avant du train en haut : chaque élément est posé du côté où il se trouve,
    le plus proche en bas */
