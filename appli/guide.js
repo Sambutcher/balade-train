@@ -53,6 +53,12 @@ export function situer(trace, m) {
   return { lat: a[0] + (b[0] - a[0]) * k, lon: a[1] + (b[1] - a[1]) * k };
 }
 
+/** Vitesse habituelle du train, en m/s, à m mètres du début. Certaines lignes ont une partie à grande vitesse. */
+export function vitesseHabituelle(ligne, m, unique) {
+  const palier = ligne.vitesses?.findLast(([debut]) => m >= debut);
+  return (palier ? palier[1] : unique) / 3.6;
+}
+
 /**
  * Suit le train le long du tracé. Une position reçue est { t, tGps, lat, lon, precision, vitesse },
  * les temps en millisecondes et la vitesse en m/s ou null.

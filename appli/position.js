@@ -24,28 +24,30 @@ export function suivreGps(recevoir, refuser) {
   };
 }
 
-/** Train simulé. `prochain(p)` donne le prochain élément : les longs passages vides sont sautés. */
+/** Train simulé. `vitesse(m)` est en m/s. `prochain(p)` donne le prochain élément : les longs passages vides sont sautés. */
 export function simuler(ligne, sens, depart, vitesse, { recevoir, prochain, parle, arrivee }) {
+  const enM = (p) => (sens === "aller" ? p : ligne.longueur - p);
   let p = depart;
   let avance = 0; // temps gagné en sautant les passages vides
   const maintenant = () => Date.now() + avance;
   const envoyer = () => {
     const t = maintenant();
-    const m = sens === "aller" ? p : ligne.longueur - p;
-    recevoir({ t, tGps: t, ...situer(ligne.trace, m), precision: 8, vitesse });
+    const m = enM(p);
+    recevoir({ t, tGps: t, ...situer(ligne.trace, m), precision: 8, vitesse: vitesse(m) });
   };
   let dernier = Date.now();
   envoyer();
   const id = setInterval(() => {
     const t = Date.now();
-    p = Math.min(ligne.longueur, p + (vitesse * (t - dernier)) / 1000);
+    p = Math.min(ligne.longueur, p + (vitesse(enM(p)) * (t - dernier)) / 1000);
     dernier = t;
     if (p >= ligne.longueur && !parle()) return arrivee();
     const e = prochain(p);
-    const saut = (e ? e.p : ligne.longueur) - 40 * vitesse - p;
+    const v = vitesse(enM(p));
+    const saut = (e ? e.p : ligne.longueur) - 40 * v - p;
     if (saut > 0 && !parle()) {
       p += saut;
-      avance += (saut / vitesse) * 1000;
+      avance += (saut / v) * 1000;
     }
     envoyer();
   }, 1000);

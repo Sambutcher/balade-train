@@ -1,23 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { creerAnnonceur, creerSuivi, dureeVoix, nomGare, phrase, programme, projeter, situer } from "../appli/guide.js";
+import { creerAnnonceur, creerSuivi, dureeVoix, nomGare, phrase, programme, projeter, situer, vitesseHabituelle } from "../appli/guide.js";
 import { aJour, fichiers } from "../outils/version.mjs";
 
 const lire = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
 const index = lire("lignes/index.json");
 
 /** Roule d'un bout à l'autre, une position par seconde, muette sous les tunnels. */
-function rouler(ligne, sens, cote, v, { bruit = 0 } = {}) {
+function rouler(ligne, sens, cote, unique, { bruit = 0 } = {}) {
   const suivi = creerSuivi(ligne, sens);
   const elements = programme(ligne, sens, cote);
   const annonceur = creerAnnonceur(elements);
   const dites = [];
   const reperes = [];
   let libre = 0;
-  for (let s = 0; s * v <= ligne.longueur; s++) {
-    const p = s * v;
+  for (let s = 0, p = 0, v; p <= ligne.longueur; s++, p += v) {
     const m = sens === "aller" ? p : ligne.longueur - p;
+    v = vitesseHabituelle(ligne, m, unique);
     if (!ligne.tunnels.some(([a, b]) => m > a && m < b)) {
       const { lat, lon } = situer(ligne.trace, m);
       const d = (((s * 7919) % 100) / 50 - 1) * bruit;
@@ -42,10 +42,12 @@ for (const { id, vitesse } of index) {
   for (const cote of ["G", "D"])
     test(`${id} ${cote} : au moins une annonce par minute, hors tunnels`, () => {
       const reperes = [0, ...programme(ligne, "aller", cote).map((e) => e.p), ligne.longueur];
-      const silences = reperes
-        .slice(1)
-        .map((p, i) => [reperes[i], p])
-        .filter(([a, b]) => (b - a - ligne.tunnels.reduce((t, [d, f]) => t + Math.max(0, Math.min(f, b) - Math.max(d, a)), 0)) / (vitesse / 3.6) > 61);
+      const duree = (a, b) => {
+        let s = 0;
+        for (let m = a; m < b; m += 10) if (!ligne.tunnels.some(([d, f]) => m >= d && m < f)) s += Math.min(10, b - m) / vitesseHabituelle(ligne, m, vitesse);
+        return s;
+      };
+      const silences = reperes.slice(1).map((p, i) => [reperes[i], p]).filter(([a, b]) => duree(a, b) > 61);
       assert.deepEqual(silences, []);
     });
 
@@ -62,7 +64,7 @@ for (const { id, vitesse } of index) {
   for (const sens of ["aller", "retour"])
     for (const cote of ["G", "D"])
       test(`${id} ${sens} ${cote} : tout est annoncé, à temps et une seule fois`, () => {
-        const { elements, dites, reperes } = rouler(ligne, sens, cote, vitesse / 3.6, { bruit: 20 });
+        const { elements, dites, reperes } = rouler(ligne, sens, cote, vitesse, { bruit: 20 });
         const manques = elements.filter((e) => !dites.some((d) => d.element.id === e.id)).map((e) => e.id);
         assert.deepEqual(manques, []);
         assert.equal(new Set(dites.map((d) => d.element.id)).size, dites.length);
