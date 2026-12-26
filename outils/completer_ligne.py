@@ -20,6 +20,7 @@ from shapely.geometry import Point
 import preparer_ligne as base
 
 PAS_S = 50
+PETIT = 0.02  # hauteur / distance : en dessous, un élément est introuvable depuis le train
 SOURCE = "https://www.openstreetmap.org/copyright"
 ARTICLES = {
     "château": "le", "manoir": "le", "moulin": "le", "prieuré": "le", "lac": "le", "bois": "le", "canal": "le",
@@ -28,8 +29,8 @@ ARTICLES = {
 }
 
 
-def telecharger(theme, genre, colonnes, filtre=None, ligne=None):
-    fichier = base.CACHE / f"{genre}-{base.contenu['id']}-{base.VERSION_OVERTURE}.parquet"
+def telecharger(theme, genre, colonnes, filtre=None, ligne=None, sans_nom=False):
+    fichier = base.CACHE / f"{genre}{'-sans-nom' if sans_nom else ''}-{base.contenu['id']}-{base.VERSION_OVERTURE}.parquet"
     if not fichier.exists():
         ouest, sud, est, nord = base.contenu["emprise"]
         f = ds.field
@@ -44,7 +45,7 @@ def telecharger(theme, genre, colonnes, filtre=None, ligne=None):
         chemin = f"overturemaps-us-west-2/release/{base.VERSION_OVERTURE}/theme={theme}/type={genre}/"
         source = ds.dataset(chemin, filesystem=base.stockage(), format="parquet")
         pq.write_table(source.to_table(filter=dans if filtre is None else dans & filtre, columns=colonnes), fichier)
-    return [x for x in pq.read_table(fichier).to_pylist() if genre == "segment" or (x["names"] or {}).get("primary")]
+    return [x for x in pq.read_table(fichier).to_pylist() if sans_nom or genre == "segment" or (x["names"] or {}).get("primary")]
 
 
 def geometrie(x):
@@ -74,6 +75,81 @@ def de(nom):
 
 def cle(texte):
     return re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFD", texte.lower()).encode("ascii", "ignore").decode()).strip("-")
+
+
+def reperes_anonymes(ligne, abords, commune, a_cote, ajouter):
+    """Ce qui se remarque sans porter de nom : château d'eau, éoliennes, étang, verger, ligne à haute tension…"""
+    f, eoliennes = ds.field, []
+
+    def ou(point):
+        nom = commune(point)
+        return f", à {nom}".replace(", à Le ", ", au ").replace(", à Les ", ", aux ") if nom else ""
+
+    classes = ["water_tower", "silo", "generator", "communication_tower", "plant", "power_line", "storage_tank"]
+    for x in telecharger("base", "infrastructure", ["names", "class", "height", "source_tags", "geometry"],
+                         f("class").isin(classes), ligne, sans_nom=True):
+        g, etiquettes, genre = geometrie(x), dict(x["source_tags"] or []), x["class"]
+        if genre == "power_line":
+            if g.geom_type == "LineString" and g.crosses(ligne):
+                point = ligne.intersection(g).representative_point()
+                ajouter(ligne.project(point), "2", 1.8, "lieu", "Ligne à haute tension", "vous passez sous une ligne à haute tension.", point)
+            continue
+        point = g.centroid
+        source = etiquettes.get("generator:source") or etiquettes.get("plant:source")
+        if genre == "generator" and source == "wind":
+            if point.distance(ligne) < 3000:
+                eoliennes.append((point, x["height"] or 100))
+        elif not abords.contains(point):
+            continue
+        elif genre == "water_tower":
+            haut = x["height"] or 25
+            a_cote(point, 4, "lieu", f"Château d'eau{ou(point)}", f"un château d'eau{ou(point)}.", haut, haut / PETIT)
+        elif genre == "silo":
+            haut = x["height"] or 8
+            a_cote(point, 3, "lieu", "Silo", "un silo.", haut, min(800, haut / PETIT))
+        elif genre == "storage_tank" and g.area > 300:
+            a_cote(point, 2.5, "industrie", "Grand réservoir", "un grand réservoir.", 8, 300)
+        elif genre == "communication_tower" and (x["height"] or 0) >= 25:
+            a_cote(point, 2.2, "lieu", "Pylône de télécommunications", "un grand pylône de télécommunications.", x["height"], 700)
+        elif genre == "plant" and source == "solar" and g.area > 5000:
+            a_cote(point, 4, "industrie", f"Centrale solaire{ou(point)}", f"une centrale solaire{ou(point)}.", 3, 350)
+    while eoliennes:  # un parc se signale une fois, par sa machine la plus proche de la voie
+        point, haut = min(eoliennes, key=lambda e: e[0].distance(ligne))
+        parc = [e for e in eoliennes if e[0].distance(point) < 2500]
+        eoliennes = [e for e in eoliennes if e not in parc]
+        texte = "des éoliennes" if len(parc) > 1 else "une éolienne"
+        a_cote(point, 4, "lieu", texte[0].upper() + texte[1:], f"{texte}.", haut, 3000)
+
+    for x in telecharger("base", "water", ["names", "subtype", "class", "geometry"],
+                         f("subtype").isin(["pond", "lake", "water", "reservoir"]) & (f("class") != "wastewater"), sans_nom=True):
+        if (x["names"] or {}).get("primary"):
+            continue
+        g = geometrie(x)
+        if g.area > 1500 and g.distance(ligne) < 200 and g.length**2 / g.area < 60:  # ni fossé ni bras de rivière
+            texte = "un bassin" if x["class"] == "basin" else "un étang" if x["class"] == "pond" else "un plan d'eau"
+            a_cote(shapely.ops.nearest_points(g, ligne)[0], 3, "nature", texte[0].upper() + texte[1:], f"{texte}.", 2, 200)
+
+    textes = {
+        "orchard": ("un verger", 3, 5000, 150), "vineyard": ("des vignes", 3, 5000, 200), "quarry": ("une carrière", 3, 10000, 300),
+        "golf_course": ("un golf", 3, 50000, 200), "farmyard": ("une ferme", 2.2, 800, 300), "works": ("une usine", 3, 8000, 350),
+        "greenhouse_horticulture": ("des serres", 3, 2000, 200),
+    }
+    for x in telecharger("base", "land_use", ["names", "class", "geometry"], f("class").isin(list(textes)), sans_nom=True):
+        g = geometrie(x)
+        texte, note, surface, portee = textes[x["class"]]
+        if g.area < surface or g.distance(ligne) > portee:
+            continue
+        nom = (x["names"] or {}).get("primary")
+        if x["class"] == "works" and nom:
+            texte, note = (f"l'usine {nom}" if not nom.lower().startswith("usine") else f"l'u{nom[1:]}"), 4
+        bord = shapely.ops.nearest_points(g, ligne)[0]
+        genre = "industrie" if x["class"] in ("works", "quarry") else "nature" if x["class"] in ("orchard", "vineyard") else "lieu"
+        a_cote(bord, note, genre, texte[0].upper() + texte[1:], f"{texte}.", 8, portee)
+
+    for x in telecharger("base", "land", ["names", "class", "geometry"], f("subtype") == "forest", ligne, sans_nom=True):
+        g = geometrie(x)
+        if g.area > 20000 and g.distance(ligne) < 40:
+            a_cote(shapely.ops.nearest_points(g, ligne)[0], 1.2, "nature", "Bois", "un bois, au bord de la voie.", 10, 40)
 
 
 def candidats(ligne, tunnels):
@@ -145,6 +221,8 @@ def candidats(ligne, tunnels):
         elif x["subtype"] in ("lake", "pond", "reservoir") and g.area > 8000:
             a_cote(g.representative_point(), 5, "nature", nom, f"{texte}.", 3, 600)
 
+    reperes_anonymes(ligne, abords, commune, a_cote, ajouter)
+
     routes = {}
     for x in telecharger("transportation", "segment", ["names", "class", "routes", "geometry"],
                          (f("subtype") == "road") & f("class").isin(["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential"]), ligne):
@@ -207,7 +285,11 @@ def main():
     def utile(c):
         """Ni répété, ni collé à une autre annonce du même côté."""
         m, cote, _, _, nom, _, _ = c
-        if c[2] < 1:  # une simple route : seul son emplacement compte
+        if re.match("(un|une|des) ", c[5]) or c[4] == "Ligne à haute tension":  # sans nom : peut revenir, mais pas coup sur coup
+            if any(texte == nom and abs(m2 - m) < pas * 2 for m2, _, texte in deja):
+                return False
+            nom = f"{nom} {m:.0f}"
+        elif c[2] < 1:  # une simple route : seul son emplacement compte
             nom = f"{nom} {m:.0f}"
         court = cle(re.sub(r" \(.*", "", nom))
         for m2, cote2, texte in deja:
