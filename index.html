@@ -22,6 +22,8 @@
 
       <p id="installer" class="encart" hidden></p>
       <button id="reprendre" class="principal" hidden></button>
+      <button id="envoyer-accueil" class="second" hidden>Envoyer mes remarques du dernier trajet</button>
+      <p id="envoi-accueil" class="aide" role="status"></p>
 
       <section>
         <h2 id="t-ligne">Ton trajet</h2>
@@ -66,13 +68,15 @@
         <ul>
           <li>Touche « Partir » quelques minutes avant le départ, près de la fenêtre : le GPS met parfois plusieurs minutes à se caler.</li>
           <li>Garde l'appli affichée. Si tu la quittes ou verrouilles l'écran, les annonces s'arrêtent.</li>
+          <li>Touche « Je vois quelque chose » quand l'élément est en face de toi : l'endroit est noté à cet instant, tu as ensuite le temps d'écrire ou de dicter avec le micro du clavier.</li>
+          <li>Après une annonce, dis si tu l'as vue. À l'arrivée, touche « Terminer », puis « Envoyer mes remarques ».</li>
           <li>Monte le son et coupe le mode silencieux.</li>
           <li>Le mode avion convient, si la localisation reste activée.</li>
         </ul>
       </details>
 
       <footer>
-        Ta position reste dans ton téléphone. Voies : © contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+        Ta position reste dans ton téléphone, sauf l'endroit de tes observations si tu les envoies. Voies : © contributeurs d'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
         (ODbL), par <a href="https://docs.overturemaps.org/attribution/">Overture Maps</a>. Gares :
         <a href="https://github.com/trainline-eu/stations">trainline-eu/stations</a> (ODbL). Textes d'après Wikipédia et les sources
         citées dans le <a href="https://github.com/Sambutcher/balade-train">projet</a>. <a href="essai/">Page d'essai du GPS</a>.
@@ -99,6 +103,20 @@
         <button data-avis="erreur" class="second">Erreur</button>
       </div>
 
+      <div class="observation">
+        <button id="observer" class="principal">Je vois quelque chose</button>
+        <form id="observation" hidden>
+          <label for="observation-texte">Que vois-tu ?</label>
+          <textarea id="observation-texte" rows="2" enterkeyhint="done" placeholder="Une grande maison blanche"></textarea>
+          <p id="observation-lieu" class="aide"></p>
+          <div class="duo">
+            <button type="button" id="observation-annuler" class="second">Annuler</button>
+            <button id="observation-noter" class="second" disabled>Noter</button>
+          </div>
+        </form>
+        <p id="observation-suite" class="aide" role="status"></p>
+      </div>
+
       <section>
         <h2>À venir</h2>
         <ol id="voie" class="voie"></ol>
@@ -115,8 +133,9 @@
       <h1>Trajet terminé</h1>
       <p id="bilan-texte"></p>
       <ul id="bilan-liste"></ul>
+      <p>Tes remarques servent à corriger les annonces. Envoie le fichier par message à la personne qui t'a donné l'appli.</p>
       <button id="envoyer" class="principal">Envoyer mes remarques</button>
-      <p id="envoi" class="aide" role="status">Le fichier contient les annonces et tes avis, sans tes positions GPS.</p>
+      <p id="envoi" class="aide" role="status">Le fichier contient les annonces, tes avis et l'endroit de tes observations, mais pas le reste de ton parcours. Sans réseau, tu pourras l'envoyer plus tard depuis l'accueil.</p>
       <button id="retour" class="second">Revenir à l'accueil</button>
     </main>
 
