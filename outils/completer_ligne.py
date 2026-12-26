@@ -3,7 +3,7 @@
 Usage : python outils/completer_ligne.py paris-cherbourg, puis python outils/preparer_ligne.py paris-cherbourg
 
 Vise une annonce toutes les 50 s, de chaque côté, avec ce qu'OpenStreetMap nomme au bord de la voie : rivières
-franchies, églises, châteaux, étangs, villages, routes croisées, et à défaut la commune traversée. Tout est recalculé à chaque fois.
+franchies, églises, châteaux, étangs, villages, routes croisées. Une commune ou sa limite ne se voit pas du train : on ne l'annonce pas. Tout est recalculé à chaque fois.
 """
 
 import json
@@ -20,6 +20,7 @@ from shapely.geometry import Point
 import preparer_ligne as base
 
 PAS_S = 50
+PETIT = 0.02  # hauteur / distance : en dessous, un élément est introuvable depuis le train
 SOURCE = "https://www.openstreetmap.org/copyright"
 ARTICLES = {
     "château": "le", "manoir": "le", "moulin": "le", "prieuré": "le", "lac": "le", "bois": "le", "canal": "le",
@@ -28,8 +29,8 @@ ARTICLES = {
 }
 
 
-def telecharger(theme, genre, colonnes, filtre=None, ligne=None):
-    fichier = base.CACHE / f"{genre}-{base.contenu['id']}-{base.VERSION_OVERTURE}.parquet"
+def telecharger(theme, genre, colonnes, filtre=None, ligne=None, sans_nom=False):
+    fichier = base.CACHE / f"{genre}{'-sans-nom' if sans_nom else ''}-{base.contenu['id']}-{base.VERSION_OVERTURE}.parquet"
     if not fichier.exists():
         ouest, sud, est, nord = base.contenu["emprise"]
         f = ds.field
@@ -44,7 +45,7 @@ def telecharger(theme, genre, colonnes, filtre=None, ligne=None):
         chemin = f"overturemaps-us-west-2/release/{base.VERSION_OVERTURE}/theme={theme}/type={genre}/"
         source = ds.dataset(chemin, filesystem=base.stockage(), format="parquet")
         pq.write_table(source.to_table(filter=dans if filtre is None else dans & filtre, columns=colonnes), fichier)
-    return [x for x in pq.read_table(fichier).to_pylist() if genre == "segment" or (x["names"] or {}).get("primary")]
+    return [x for x in pq.read_table(fichier).to_pylist() if sans_nom or genre == "segment" or (x["names"] or {}).get("primary")]
 
 
 def geometrie(x):
@@ -76,6 +77,81 @@ def cle(texte):
     return re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFD", texte.lower()).encode("ascii", "ignore").decode()).strip("-")
 
 
+def reperes_anonymes(ligne, abords, commune, a_cote, ajouter):
+    """Ce qui se remarque sans porter de nom : château d'eau, éoliennes, étang, verger, ligne à haute tension…"""
+    f, eoliennes = ds.field, []
+
+    def ou(point):
+        nom = commune(point)
+        return f", à {nom}".replace(", à Le ", ", au ").replace(", à Les ", ", aux ") if nom else ""
+
+    classes = ["water_tower", "silo", "generator", "communication_tower", "plant", "power_line", "storage_tank"]
+    for x in telecharger("base", "infrastructure", ["names", "class", "height", "source_tags", "geometry"],
+                         f("class").isin(classes), ligne, sans_nom=True):
+        g, etiquettes, genre = geometrie(x), dict(x["source_tags"] or []), x["class"]
+        if genre == "power_line":
+            if g.geom_type == "LineString" and g.crosses(ligne):
+                point = ligne.intersection(g).representative_point()
+                ajouter(ligne.project(point), "2", 1.8, "lieu", "Ligne à haute tension", "vous passez sous une ligne à haute tension.", point)
+            continue
+        point = g.centroid
+        source = etiquettes.get("generator:source") or etiquettes.get("plant:source")
+        if genre == "generator" and source == "wind":
+            if point.distance(ligne) < 3000:
+                eoliennes.append((point, x["height"] or 100))
+        elif not abords.contains(point):
+            continue
+        elif genre == "water_tower":
+            haut = x["height"] or 25
+            a_cote(point, 4, "lieu", f"Château d'eau{ou(point)}", f"un château d'eau{ou(point)}.", haut, haut / PETIT)
+        elif genre == "silo":
+            haut = x["height"] or 8
+            a_cote(point, 3, "lieu", "Silo", "un silo.", haut, min(800, haut / PETIT))
+        elif genre == "storage_tank" and g.area > 300:
+            a_cote(point, 2.5, "industrie", "Grand réservoir", "un grand réservoir.", 8, 300)
+        elif genre == "communication_tower" and (x["height"] or 0) >= 25:
+            a_cote(point, 2.2, "lieu", "Pylône de télécommunications", "un grand pylône de télécommunications.", x["height"], 700)
+        elif genre == "plant" and source == "solar" and g.area > 5000:
+            a_cote(point, 4, "industrie", f"Centrale solaire{ou(point)}", f"une centrale solaire{ou(point)}.", 3, 350)
+    while eoliennes:  # un parc se signale une fois, par sa machine la plus proche de la voie
+        point, haut = min(eoliennes, key=lambda e: e[0].distance(ligne))
+        parc = [e for e in eoliennes if e[0].distance(point) < 2500]
+        eoliennes = [e for e in eoliennes if e not in parc]
+        texte = "des éoliennes" if len(parc) > 1 else "une éolienne"
+        a_cote(point, 4, "lieu", texte[0].upper() + texte[1:], f"{texte}.", haut, 3000)
+
+    for x in telecharger("base", "water", ["names", "subtype", "class", "geometry"],
+                         f("subtype").isin(["pond", "lake", "water", "reservoir"]) & (f("class") != "wastewater"), sans_nom=True):
+        if (x["names"] or {}).get("primary"):
+            continue
+        g = geometrie(x)
+        if g.area > 1500 and g.distance(ligne) < 200 and g.length**2 / g.area < 60:  # ni fossé ni bras de rivière
+            texte = "un bassin" if x["class"] == "basin" else "un étang" if x["class"] == "pond" else "un plan d'eau"
+            a_cote(shapely.ops.nearest_points(g, ligne)[0], 3, "nature", texte[0].upper() + texte[1:], f"{texte}.", 2, 200)
+
+    textes = {
+        "orchard": ("un verger", 3, 5000, 150), "vineyard": ("des vignes", 3, 5000, 200), "quarry": ("une carrière", 3, 10000, 300),
+        "golf_course": ("un golf", 3, 50000, 200), "farmyard": ("une ferme", 2.2, 800, 300), "works": ("une usine", 3, 8000, 350),
+        "greenhouse_horticulture": ("des serres", 3, 2000, 200),
+    }
+    for x in telecharger("base", "land_use", ["names", "class", "geometry"], f("class").isin(list(textes)), sans_nom=True):
+        g = geometrie(x)
+        texte, note, surface, portee = textes[x["class"]]
+        if g.area < surface or g.distance(ligne) > portee:
+            continue
+        nom = (x["names"] or {}).get("primary")
+        if x["class"] == "works" and nom:
+            texte, note = (f"l'usine {nom}" if not nom.lower().startswith("usine") else f"l'u{nom[1:]}"), 4
+        bord = shapely.ops.nearest_points(g, ligne)[0]
+        genre = "industrie" if x["class"] in ("works", "quarry") else "nature" if x["class"] in ("orchard", "vineyard") else "lieu"
+        a_cote(bord, note, genre, texte[0].upper() + texte[1:], f"{texte}.", 8, portee)
+
+    for x in telecharger("base", "land", ["names", "class", "geometry"], f("subtype") == "forest", ligne, sans_nom=True):
+        g = geometrie(x)
+        if g.area > 20000 and g.distance(ligne) < 40:
+            a_cote(shapely.ops.nearest_points(g, ligne)[0], 1.2, "nature", "Bois", "un bois, au bord de la voie.", 10, 40)
+
+
 def candidats(ligne, tunnels):
     """Liste de (m, côté, note, genre, nom, texte, point). Une note haute passe d'abord."""
     f, liste = ds.field, []
@@ -96,11 +172,11 @@ def candidats(ligne, tunnels):
         gauche = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x) > 0
         ajouter(m, "G" if gauche else "D", note, genre, nom, texte, point)
 
-    # Communes et départements traversés
+    # Départements traversés, et communes pour situer le reste
     communes = []
     aires = telecharger("divisions", "division_area", ["names", "subtype", "geometry"],
                         (f("country") == "FR") & f("subtype").isin(["locality", "county"]) & (f("class") == "land"))
-    for genre, note in (("county", 6), ("locality", 1)):
+    for genre in ("county", "locality"):
         traversees = []
         for x in aires:
             if x["subtype"] != genre:
@@ -108,7 +184,7 @@ def candidats(ligne, tunnels):
             g = geometrie(x)
             if genre == "locality" and g.intersects(abords):
                 communes.append((x["names"]["primary"], g))
-            if g.intersects(ligne):
+            if genre == "county" and g.intersects(ligne):
                 for bout in getattr(ligne.intersection(g), "geoms", [ligne.intersection(g)]):
                     if bout.length > 150:
                         ms = sorted(ligne.project(Point(p)) for p in (bout.coords[0], bout.coords[-1]))
@@ -116,9 +192,8 @@ def candidats(ligne, tunnels):
         traversees.sort()
         for (_, fin, avant), (debut, _, apres) in zip(traversees, traversees[1:]):
             if avant != apres and abs(debut - fin) < 100:
-                quoi = "département" if genre == "county" else "commune"
-                texte = f"vous changez de {quoi}, entre {avant} et {apres}."
-                ajouter(fin, "2", note, "lieu", f"{avant} – {apres}", texte, ligne.interpolate(fin))
+                texte = f"vous changez de département, entre {avant} et {apres}."
+                ajouter(fin, "2", 6, "lieu", f"{avant} – {apres}", texte, ligne.interpolate(fin))
 
     def commune(point):
         return next((nom for nom, g in communes if g.contains(point)), None)
@@ -145,6 +220,8 @@ def candidats(ligne, tunnels):
                 ajouter(ligne.project(point), "2", 3 if x["subtype"] == "stream" else 5, "nature", nom, f"vous franchissez {texte}.", point)
         elif x["subtype"] in ("lake", "pond", "reservoir") and g.area > 8000:
             a_cote(g.representative_point(), 5, "nature", nom, f"{texte}.", 3, 600)
+
+    reperes_anonymes(ligne, abords, commune, a_cote, ajouter)
 
     routes = {}
     for x in telecharger("transportation", "segment", ["names", "class", "routes", "geometry"],
@@ -189,7 +266,7 @@ def candidats(ligne, tunnels):
         suite = suite.replace(", à Le ", ", au ").replace(", à Les ", ", aux ")
         grand = mot not in ("chapelle", "manoir")
         a_cote(point, 5 if grand else 4, "patrimoine", f"{nom}{f' ({ou})' if suite else ''}", f"{texte}{suite}.", 20 if grand else 10, 900 if grand else 350)
-    return liste, commune
+    return liste
 
 
 def main():
@@ -202,13 +279,17 @@ def main():
     for e in base.contenu["elements"]:
         m, cote, _ = base.placer(ligne, tunnels, e)
         deja.append((m, cote, f"{e['nom']} {e['texte']}"))
-    possibles, commune = candidats(ligne, tunnels)
+    possibles = candidats(ligne, tunnels)
     choisis = []
 
     def utile(c):
         """Ni répété, ni collé à une autre annonce du même côté."""
         m, cote, _, _, nom, _, _ = c
-        if c[2] < 1:  # une simple route : seul son emplacement compte
+        if re.match("(un|une|des) ", c[5]) or c[4] == "Ligne à haute tension":  # sans nom : peut revenir, mais pas coup sur coup
+            if any(texte == nom and abs(m2 - m) < pas * 2 for m2, _, texte in deja):
+                return False
+            nom = f"{nom} {m:.0f}"
+        elif c[2] < 1:  # une simple route : seul son emplacement compte
             nom = f"{nom} {m:.0f}"
         court = cle(re.sub(r" \(.*", "", nom))
         for m2, cote2, texte in deja:
@@ -237,12 +318,6 @@ def main():
             proches = [c for c in fenetre if c[0] - m <= pas]
             if not proches and fenetre:  # un peu plus loin, mais dans la minute
                 proches = [c for c in fenetre if c[0] - m <= vitesse / 3.6 * 60]
-            if not proches and cote != "2":  # à défaut de tout, dire où l'on est
-                ici = min(m + pas, (m + suivant) / 2)
-                point = ligne.interpolate(ici)
-                lieu = commune(point)
-                if lieu and not any(d - 50 <= ici <= f + 50 for d, f in tunnels):
-                    proches = [(ici, cote, 0, "lieu", f"Commune {de(lieu)}", f"vous traversez la commune {de(lieu)}.", point)]
             if proches:  # le plus intéressant, puis le plus loin
                 c = max(proches, key=lambda c: (c[2] >= 2, c[2] + 3 * (c[0] - m) / pas))
             elif fenetre:
@@ -262,7 +337,7 @@ def main():
         while identifiant in vus:
             identifiant += "-b"
         vus.add(identifiant)
-        repere = {"repere": False} if note in (0, 1, 6) else {}  # pas de lieu précis : ni « dans 20 secondes », ni « maintenant »
+        repere = {"repere": False} if note == 6 else {}  # pas de lieu précis : ni « dans 20 secondes », ni « maintenant »
         sortie.append({"id": identifiant, "type": genre, "nom": nom, **repere, "lat": round(lat, 5), "lon": round(lon, 5),
                        "m": round(m), "cote": cote, "distance": round(point.distance(ligne), -1), "texte": texte, "source": SOURCE})
     chemin = base.RACINE / "lignes" / base.contenu["id"] / "complements.json"
