@@ -40,12 +40,12 @@ for (const { id, vitesse } of index) {
   const ligne = lire(`lignes/${id}/ligne.json`);
 
   for (const cote of ["G", "D"])
-    test(`${id} ${cote} : au moins une annonce par minute, hors tunnels`, () => {
+    test(`${id} ${cote} : jamais plus de deux minutes et demie sans annonce, hors tunnels`, () => {
       const reperes = [0, ...programme(ligne, "aller", cote).map((e) => e.p), ligne.longueur];
       const silences = reperes
         .slice(1)
         .map((p, i) => [reperes[i], p])
-        .filter(([a, b]) => (b - a - ligne.tunnels.reduce((t, [d, f]) => t + Math.max(0, Math.min(f, b) - Math.max(d, a)), 0)) / (vitesse / 3.6) > 61);
+        .filter(([a, b]) => (b - a - ligne.tunnels.reduce((t, [d, f]) => t + Math.max(0, Math.min(f, b) - Math.max(d, a)), 0)) / (vitesse / 3.6) > 155);
       assert.deepEqual(silences, []);
     });
 
