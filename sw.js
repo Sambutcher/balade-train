@@ -1,6 +1,6 @@
 // Garde l'appli et les lignes dans le téléphone, pour qu'elle s'ouvre sans réseau.
 // VERSION doit changer avec chaque fichier listé : lancer « node outils/version.mjs ».
-const VERSION = "balade-08fae740e0";
+const VERSION = "balade-491b32e79d";
 const FICHIERS = [
   "./",
   "index.html",

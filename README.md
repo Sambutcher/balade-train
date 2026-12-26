@@ -10,7 +10,7 @@ Lignes : Paris – Cherbourg, Nantes – Paris, Paris – Lyon, Lyon – Grenobl
 - `index.html`, `appli/` : l'appli. `guide.js` contient les calculs (suivi du train, choix des annonces), sans accès au téléphone.
 - `lignes/<ligne>/contenu.json` : gares, textes et coordonnées, rédigés à la main avec leur source.
 - `lignes/<ligne>/complements.json` : annonces simples (villages, rivières, routes) écrites par `outils/completer_ligne.py` pour
-  qu'il y en ait au moins une par minute de chaque côté. Relancer ce script après avoir modifié `contenu.json`.
+  viser une annonce par minute de chaque côté. Il signale les silences qu'il ne sait pas combler. Relancer ce script après avoir modifié `contenu.json`.
 - `lignes/<ligne>/ligne.json` : fichier produit par `outils/preparer_ligne.py`, à ne pas modifier à la main.
 - `sw.js` : liste des fichiers gardés dans le téléphone.
 - `essai/` : ancienne page d'essai du GPS, de la voix et de l'écran.

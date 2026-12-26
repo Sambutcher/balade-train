@@ -3,7 +3,7 @@
 Usage : python outils/completer_ligne.py paris-cherbourg, puis python outils/preparer_ligne.py paris-cherbourg
 
 Vise une annonce toutes les 50 s, de chaque côté, avec ce qu'OpenStreetMap nomme au bord de la voie : rivières
-franchies, églises, châteaux, étangs, villages, routes croisées, et à défaut la commune traversée. Tout est recalculé à chaque fois.
+franchies, églises, châteaux, étangs, villages, routes croisées. Une commune ou sa limite ne se voit pas du train : on ne l'annonce pas. Tout est recalculé à chaque fois.
 """
 
 import json
@@ -96,11 +96,11 @@ def candidats(ligne, tunnels):
         gauche = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x) > 0
         ajouter(m, "G" if gauche else "D", note, genre, nom, texte, point)
 
-    # Communes et départements traversés
+    # Départements traversés, et communes pour situer le reste
     communes = []
     aires = telecharger("divisions", "division_area", ["names", "subtype", "geometry"],
                         (f("country") == "FR") & f("subtype").isin(["locality", "county"]) & (f("class") == "land"))
-    for genre, note in (("county", 6), ("locality", 1)):
+    for genre in ("county", "locality"):
         traversees = []
         for x in aires:
             if x["subtype"] != genre:
@@ -108,7 +108,7 @@ def candidats(ligne, tunnels):
             g = geometrie(x)
             if genre == "locality" and g.intersects(abords):
                 communes.append((x["names"]["primary"], g))
-            if g.intersects(ligne):
+            if genre == "county" and g.intersects(ligne):
                 for bout in getattr(ligne.intersection(g), "geoms", [ligne.intersection(g)]):
                     if bout.length > 150:
                         ms = sorted(ligne.project(Point(p)) for p in (bout.coords[0], bout.coords[-1]))
@@ -116,9 +116,8 @@ def candidats(ligne, tunnels):
         traversees.sort()
         for (_, fin, avant), (debut, _, apres) in zip(traversees, traversees[1:]):
             if avant != apres and abs(debut - fin) < 100:
-                quoi = "département" if genre == "county" else "commune"
-                texte = f"vous changez de {quoi}, entre {avant} et {apres}."
-                ajouter(fin, "2", note, "lieu", f"{avant} – {apres}", texte, ligne.interpolate(fin))
+                texte = f"vous changez de département, entre {avant} et {apres}."
+                ajouter(fin, "2", 6, "lieu", f"{avant} – {apres}", texte, ligne.interpolate(fin))
 
     def commune(point):
         return next((nom for nom, g in communes if g.contains(point)), None)
@@ -189,7 +188,7 @@ def candidats(ligne, tunnels):
         suite = suite.replace(", à Le ", ", au ").replace(", à Les ", ", aux ")
         grand = mot not in ("chapelle", "manoir")
         a_cote(point, 5 if grand else 4, "patrimoine", f"{nom}{f' ({ou})' if suite else ''}", f"{texte}{suite}.", 20 if grand else 10, 900 if grand else 350)
-    return liste, commune
+    return liste
 
 
 def main():
@@ -207,7 +206,7 @@ def main():
     for e in base.contenu["elements"]:
         m, cote, _ = base.placer(ligne, tunnels, e)
         deja.append((m, cote, f"{e['nom']} {e['texte']}"))
-    possibles, commune = candidats(ligne, tunnels)
+    possibles = candidats(ligne, tunnels)
     choisis = []
 
     def utile(c):
@@ -243,12 +242,6 @@ def main():
             proches = [c for c in fenetre if c[0] - m <= pas]
             if not proches and fenetre:  # un peu plus loin, mais dans la minute
                 proches = [c for c in fenetre if c[0] - m <= minute]
-            if not proches and cote != "2":  # à défaut de tout, dire où l'on est
-                ici = min(m + pas, (m + suivant) / 2)
-                point = ligne.interpolate(ici)
-                lieu = commune(point)
-                if lieu and not any(d - 50 <= ici <= f + 50 for d, f in tunnels):
-                    proches = [(ici, cote, 0, "lieu", f"Commune {de(lieu)}", f"vous traversez la commune {de(lieu)}.", point)]
             if proches:  # le plus intéressant, puis le plus loin
                 c = max(proches, key=lambda c: (c[2] >= 2, c[2] + 3 * (c[0] - m) / pas))
             elif fenetre:
@@ -268,7 +261,7 @@ def main():
         while identifiant in vus:
             identifiant += "-b"
         vus.add(identifiant)
-        repere = {"repere": False} if note in (0, 1, 6) else {}  # pas de lieu précis : ni « dans 20 secondes », ni « maintenant »
+        repere = {"repere": False} if note == 6 else {}  # pas de lieu précis : ni « dans 20 secondes », ni « maintenant »
         sortie.append({"id": identifiant, "type": genre, "nom": nom, **repere, "lat": round(lat, 5), "lon": round(lon, 5),
                        "m": round(m), "cote": cote, "distance": round(point.distance(ligne), -1), "texte": texte, "source": SOURCE})
     chemin = base.RACINE / "lignes" / base.contenu["id"] / "complements.json"
